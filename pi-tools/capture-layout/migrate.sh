@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Moves old capture folders into the Nocturne layout (docs/PLAN.md, "File layout rule"):
+# Moves old capture folders into the Nocturne layout (docs/STATUS.md, "Rules"):
 #
 #   <drive>/Nocturne/<Target>/<YYYY-MM-DD>/<FrameType>/<Filter>/<file>.fits
 #

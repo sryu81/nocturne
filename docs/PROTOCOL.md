@@ -104,7 +104,7 @@ trimmed). The app keeps only the new lines of it, and ignores it once the fork's
 ## File browsing (fork, R1; app side is R2)
 
 Read-only view of the Pi's capture storage, added by the fork (`ekosremote/filebrowser.cpp`). Every
-drive keeps frames in one `Nocturne` folder with the layout in `docs/PLAN.md` ("File layout rule");
+drive keeps frames in one `Nocturne` folder with the layout in `docs/STATUS.md` ("Rules");
 nothing outside those folders is listed, whatever path is sent. An older fork does not know the
 commands and never answers.
 

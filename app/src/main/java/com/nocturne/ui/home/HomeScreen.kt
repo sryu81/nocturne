@@ -58,7 +58,7 @@ import com.nocturne.ui.icons.Phosphor
 import com.nocturne.ui.theme.NocturneTheme
 
 
-/** The first page after connecting: a glanceable rig overview (plan 1 in docs/PLAN.md). */
+/** The first page after connecting: a glanceable rig overview (plan 1 in docs/STATUS.md "Done"). */
 @Composable
 fun HomeScreen(
     state: AppState,

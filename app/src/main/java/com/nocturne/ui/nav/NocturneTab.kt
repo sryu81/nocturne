@@ -3,7 +3,7 @@ package com.nocturne.ui.nav
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.nocturne.ui.icons.Phosphor
 
-/** The six primary destinations, in the order of a night: see docs/PLAN.md plan 1. */
+/** The six primary destinations, in the order of a night: plan 1 in docs/STATUS.md "Done". */
 enum class NocturneTab(
     val route: String,
     val label: String,

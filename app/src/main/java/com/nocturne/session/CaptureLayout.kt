@@ -6,7 +6,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * Where frames are saved on the Pi (`docs/PLAN.md`, "File layout rule"):
+ * Where frames are saved on the Pi (`docs/STATUS.md`, "Rules"):
  * `<ROOT>/<Target>/<night>/<FrameType>/<Filter>/<Target>_<FrameType>_<Filter>_<exp>_<datetime>_<n>.fits`.
  * The app sets both halves of Ekos's path, `FITSDirectory` and `PlaceholderFormat`, for every job
  * and never lets the user edit either.

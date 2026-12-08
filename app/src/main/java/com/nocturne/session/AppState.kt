@@ -38,7 +38,7 @@ enum class SheetType {
 }
 
 /**
- * The pages of the Controls tab, in menu order (the night's order; docs/PLAN.md plan 2). [setup]
+ * The pages of the Controls tab, in menu order (the night's order; plan 2 in docs/STATUS.md "Done"). [setup]
  * marks the Setup group; the rest are Imaging.
  */
 enum class ControlsModule(val label: String, val setup: Boolean = false) {
