@@ -273,7 +273,7 @@ private fun JobDetailScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Phosphor.Icon(Phosphor.Plugs, size = 15.dp, tint = NocturneTheme.colors.warn)
                             Spacer(Modifier.width(7.dp))
-                            TextC("Fix in Gear — a session needs mount + camera", style = NocturneTheme.type.Button12, color = NocturneTheme.colors.warn)
+                            TextC("Fix in Gear — a session needs a mount or camera", style = NocturneTheme.type.Button12, color = NocturneTheme.colors.warn)
                         }
                     }
                 }

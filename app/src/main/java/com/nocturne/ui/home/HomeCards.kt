@@ -318,13 +318,13 @@ internal fun ReadyBanner(state: AppState) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextC(if (ready) "Ready to image" else "Needs ${state.missing}", style = t.Body135, color = color, modifier = Modifier.weight(1f))
-                TextC("MINIMUM RIG", style = t.MonoMicro, color = c.textFaint)
+                TextC("MOUNT OR CAMERA", style = t.MonoMicro, color = c.textFaint)
             }
             Spacer(Modifier.height(9.dp))
             Row {
-                RigChip("● mount", if (state.isOn("mount")) c.ok else c.danger)
+                RigChip("● mount", if (state.isOn("mount")) c.ok else if (ready) c.textFaint else c.danger)
                 Spacer(Modifier.width(6.dp))
-                RigChip("● camera", if (state.isOn("cam")) c.ok else c.danger)
+                RigChip("● camera", if (state.isOn("cam")) c.ok else if (ready) c.textFaint else c.danger)
                 Spacer(Modifier.width(6.dp))
                 // wirePolarStage, not paTotal/paAlt/paAz, which nothing on the wire updates.
                 RigChip("● polar ${state.wirePolarStage ?: "not run"}", if (state.wirePolarStage != null) c.ok else c.textFaint)

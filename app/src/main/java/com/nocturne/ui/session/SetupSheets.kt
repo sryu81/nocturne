@@ -88,7 +88,7 @@ internal fun SetupBody(state: AppState, ctrl: SessionController) {
         )
         Spacer(Modifier.height(11.2.dp))
         TextC(
-            "Mount and camera are required; the rest can come later.",
+            "Pick at least one device (a camera alone is enough for darks and flats); the rest can come later.",
             style = t.MonoSmall, color = c.neutral500,
         )
         Spacer(Modifier.height(8.4.dp))
@@ -308,7 +308,8 @@ internal fun ScopeEditorForm(initial: ScopeDef?, onSave: (name: String, focalMm:
 
 @Composable
 internal fun SetupFooter(state: AppState, ctrl: SessionController) {
-    val ready = listOf("mount", "cam").all { state.isSelected(it) && state.selectedDeviceNames[it] != "None" }
+    val ready = state.profileName.isNotBlank() &&
+        DEVICES.any { state.isSelected(it.key) && state.selectedDeviceNames[it.key] != "None" }
     Row(Modifier.fillMaxWidth()) {
         NocturneButton(
             text = "Cancel",

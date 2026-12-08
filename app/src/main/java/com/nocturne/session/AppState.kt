@@ -764,8 +764,8 @@ data class Device(
 )
 
 val DEVICES = listOf(
-    Device("mount", "None", "", true, emptyList(), emptyList()),
-    Device("cam", "None", "", true, emptyList(), emptyList()),
+    Device("mount", "None", "", false, emptyList(), emptyList()),
+    Device("cam", "None", "", false, emptyList(), emptyList()),
     Device("guide", "None", "", false, emptyList(), emptyList()),
     Device("efw", "None", "", false, emptyList(), emptyList()),
     Device("focus", "None", "", false, emptyList(), emptyList()),
@@ -1525,7 +1525,8 @@ val AppState.framingFovDeg: Pair<Double, Double>? get() {
 val AppState.paTotal: Double? get() = if (paAlt != null && paAz != null) hypot(paAlt, paAz) else null
 val AppState.rejectCount: Int get() = frameRows.count { !it.keep }
 val AppState.keepCount: Int get() = frameRows.count { it.keep }
-val AppState.ready: Boolean get() = ekosRunning && isOn("mount") && isOn("cam")
+/** Any one of mount or camera is enough: a camera alone runs darks/flats/bias, a mount alone slews and tracks. */
+val AppState.ready: Boolean get() = ekosRunning && (isOn("mount") || isOn("cam"))
 /**
  * Whether the rig has a connected device for a setup role: Ekos running and, among the devices
  * Ekos reports, the one on the primary train (else any with the role's INDI interface) connected.
@@ -1548,10 +1549,5 @@ fun AppState.isOn(key: String): Boolean {
 
 /** Whether a device is picked for the profile being built, regardless of Ekos running. */
 fun AppState.isSelected(key: String): Boolean = key !in devOff
-val AppState.missing: String get() {    val parts = buildList {
-        if (!isOn("mount")) add("mount")
-        if (!isOn("cam")) add("camera")
-    }
-    return parts.joinToString(" + ")
-}
+val AppState.missing: String get() = if (ready) "" else "a mount or camera"
 

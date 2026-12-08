@@ -13,7 +13,7 @@ maintenance. Reboot and Shut down ask for a plain confirmation (no typed word).
 
 **Gear** — rig profiles (start/stop Ekos, new/edit/delete). The profile wizard offers every INDI
 driver installed on the Pi (`get_drivers`) with search, "used before", grouping by manufacturer;
-new profiles start empty and need mount + camera. Optical trains, module ↔ train assignment, scopes
+new profiles start empty and need at least one device (camera alone runs darks/flats). Optical trains, module ↔ train assignment, scopes
 catalog, device list with INDI property panels.
 
 **Plan** — target search (KStars catalogs by type/magnitude, or by name over ~44k names),
