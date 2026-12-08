@@ -6,49 +6,6 @@ first within each list. Commits are on `main` (the `controls-revision` branch wa
 
 ## Open
 
-### B13 · "Mount parking failed" after every Unpark, though the mount unparks
-
-- **Found:** 2026-10-31, 18:43 and 18:44, from the phone's Log (the Alert source keeps the notifications) and the
-  Pi's KStars log.
-- **Symptom:** pressing Unpark raises a red alert "Mount parking failed" about a second after the command, then
-  "Mount unparked" follows. It did not appear after Park. Both Unparks of the evening did it (18:43:01, 18:44:22).
-- **What actually happened:** each time the mount was fine. KStars log: `mount_unpark` at 18:43:00.8, OnStep's
-  `[INFO] Mount is unparked.` at 18:43:02.5, Ekos status Parked to Tracking at 18:43:03. Same at 18:44:21.7 to
-  18:44:23. The two Parks completed normally too (parked 18:38:03 after a 40 s park; 18:44:16 after 3 s).
-- **Where the alert comes from (read from the source, 2026-10-31):**
-  1. KStars raises it whenever the INDI `TELESCOPE_PARK` property enters the Alert state (`indi/indimount.cpp`,
-     `Mount::updateParkStatus`).
-  2. The base class sets Alert when the driver's `UnPark()` returns false (`libs/indibase/inditelescope.cpp`).
-  3. `LX200_OnStep::UnPark()` sends `:hR#` and reads one reply byte through `getCommandSingleCharResponse`, which
-     waits `OSTimeoutSeconds`/`OSTimeoutMicroSeconds`. On a serial connection (this rig: CP2102, 9600 baud) the driver
-     sets that to **0.1 s** (`updateProperties`, "Non-Network based connection, detection timeouts set to 0.1
-     seconds"); only a TCP connection gets 2 s. A timeout is a negative error, and `UnPark()` returns false for it.
-  4. OnStep takes well over 0.1 s to answer `:hR#` (the log shows about 1.7 s from the command to "Mount is unparked"),
-     so the read times out although the command works. The late `1` is then flushed before the next command.
-  5. `Park()` is not affected: its failure path needs `slewToPark` to return an error, which it does not.
-  The one step not yet seen is the reply byte and its timing on the wire. That could be read without any driver debug
-  by watching the driver process's serial reads and writes while the mount parks and unparks once (`strace -tt` on
-  `indi_lx200_OnStep`, read-only). The driver's own DEBUG switch cannot be turned on (the request is ignored); testing
-  the patched driver tells the same thing.
-- **Not caused by the app:** the app sends a plain `mount_unpark`, the same command path as before the controller
-  split, and the alert is raised on the Pi.
-- **Impact:** a spurious red alert (and a phone notification if pushes are on). The mount state stays correct. It could
-  hide a real parking failure.
-- **Fix (built and installed 2026-10-31, confirmed):** a patch to the OnStep driver (`~/cc/patches/indi-onstep-unpark-timeout.patch`,
-  applied by `~/cc/scripts/build-indi-core.sh`) waits 5 s for the `:hR#` reply, then restores the 0.1 s default; it also
-  checks the read for an error before looking at the reply buffer (it was uninitialised). The patched `indi_lx200generic`
-  (the binary `indi_lx200_OnStep` links to) is built, stripped, and checked: aarch64, the same six libraries as the one on
-  the Pi, GLIBC 2.34 against the Pi's 2.36. It is staged at `~/cc/deb/indi_lx200generic.onstep-unpark-fix`
-  (sha256 `88f2bc05…f5c2`). Install with the rig idle and Ekos stopped: copy the Pi's `/usr/bin/indi_lx200generic` to
-  `/usr/bin/indi_lx200generic.orig`, put the new one in its place, start Ekos, then Park and Unpark once from the app.
-  The alert gone confirms this cause; the alert still there means the cause was wrong, and copying `.orig` back restores
-  the old driver. Other options considered: an app rule that holds the alert back while the mount reports Tracking (it
-  would hide a real failure unless it waits for the mount state), or leaving it.
-- **Result:** installed on the Pi at 19:05 (original kept as `/usr/bin/indi_lx200generic.orig`, sha256 `b113851f…`). After
-  starting Ekos, Park at 19:06:51 (parked 19:07:00) and Unpark at 19:07:06 (unparked 19:07:09, Tracking 19:07:10): the
-  phone Log shows "Mount unparked" and no "Mount parking failed". Before the patch both Unparks of 18:43 and 18:44 raised
-  it. This confirms the 0.1 s reply timeout as the cause. Worth sending upstream to INDI.
-
 ### B12 · Ekos stopped by itself mid-frame at 23:35 on 10-30, 15 minutes after a good meridian flip
 
 - **Found:** 2026-10-31, from the Pi's analyze file `ekos-2026-10-30T20-05-46` and the phone Log.
@@ -229,6 +186,51 @@ first within each list. Commits are on `main` (the `controls-revision` branch wa
   and the note matched. With the cooler on first: Cancel leaves it on.
 
 ## Fixed
+
+### B13 · "Mount parking failed" after every Unpark, though the mount unparks
+
+- **Found:** 2026-10-31, 18:43 and 18:44, from the phone's Log (the Alert source keeps the notifications) and the
+  Pi's KStars log.
+- **Symptom:** pressing Unpark raises a red alert "Mount parking failed" about a second after the command, then
+  "Mount unparked" follows. It did not appear after Park. Both Unparks of the evening did it (18:43:01, 18:44:22).
+- **What actually happened:** each time the mount was fine. KStars log: `mount_unpark` at 18:43:00.8, OnStep's
+  `[INFO] Mount is unparked.` at 18:43:02.5, Ekos status Parked to Tracking at 18:43:03. Same at 18:44:21.7 to
+  18:44:23. The two Parks completed normally too (parked 18:38:03 after a 40 s park; 18:44:16 after 3 s).
+- **Where the alert comes from (read from the source, 2026-10-31):**
+  1. KStars raises it whenever the INDI `TELESCOPE_PARK` property enters the Alert state (`indi/indimount.cpp`,
+     `Mount::updateParkStatus`).
+  2. The base class sets Alert when the driver's `UnPark()` returns false (`libs/indibase/inditelescope.cpp`).
+  3. `LX200_OnStep::UnPark()` sends `:hR#` and reads one reply byte through `getCommandSingleCharResponse`, which
+     waits `OSTimeoutSeconds`/`OSTimeoutMicroSeconds`. On a serial connection (this rig: CP2102, 9600 baud) the driver
+     sets that to **0.1 s** (`updateProperties`, "Non-Network based connection, detection timeouts set to 0.1
+     seconds"); only a TCP connection gets 2 s. A timeout is a negative error, and `UnPark()` returns false for it.
+  4. OnStep takes well over 0.1 s to answer `:hR#` (the log shows about 1.7 s from the command to "Mount is unparked"),
+     so the read times out although the command works. The late `1` is then flushed before the next command.
+  5. `Park()` is not affected: its failure path needs `slewToPark` to return an error, which it does not.
+  The one step not yet seen is the reply byte and its timing on the wire. That could be read without any driver debug
+  by watching the driver process's serial reads and writes while the mount parks and unparks once (`strace -tt` on
+  `indi_lx200_OnStep`, read-only). The driver's own DEBUG switch cannot be turned on (the request is ignored); testing
+  the patched driver tells the same thing.
+- **Not caused by the app:** the app sends a plain `mount_unpark`, the same command path as before the controller
+  split, and the alert is raised on the Pi.
+- **Impact:** a spurious red alert (and a phone notification if pushes are on). The mount state stays correct. It could
+  hide a real parking failure.
+- **Fix (built and installed 2026-10-31, confirmed):** a patch to the OnStep driver (`~/cc/patches/indi-onstep-unpark-timeout.patch`,
+  applied by `~/cc/scripts/build-indi-core.sh`) waits 5 s for the `:hR#` reply, then restores the 0.1 s default; it also
+  checks the read for an error before looking at the reply buffer (it was uninitialised). The patched `indi_lx200generic`
+  (the binary `indi_lx200_OnStep` links to) is built, stripped, and checked: aarch64, the same six libraries as the one on
+  the Pi, GLIBC 2.34 against the Pi's 2.36. It is staged at `~/cc/deb/indi_lx200generic.onstep-unpark-fix`
+  (sha256 `88f2bc05…f5c2`). Install with the rig idle and Ekos stopped: copy the Pi's `/usr/bin/indi_lx200generic` to
+  `/usr/bin/indi_lx200generic.orig`, put the new one in its place, start Ekos, then Park and Unpark once from the app.
+  The alert gone confirms this cause; the alert still there means the cause was wrong, and copying `.orig` back restores
+  the old driver. Other options considered: an app rule that holds the alert back while the mount reports Tracking (it
+  would hide a real failure unless it waits for the mount state), or leaving it.
+- **Result:** installed on the Pi at 19:05 (original kept as `/usr/bin/indi_lx200generic.orig`, sha256 `b113851f…`). After
+  starting Ekos, Park at 19:06:51 (parked 19:07:00) and Unpark at 19:07:06 (unparked 19:07:09, Tracking 19:07:10): the
+  phone Log shows "Mount unparked" and no "Mount parking failed". Before the patch both Unparks of 18:43 and 18:44 raised
+  it. This confirms the 0.1 s reply timeout as the cause. Worth sending upstream to INDI.
+- **Moved to Fixed 2026-12-07.** Reinstalling the `indi-3rdparty` package overwrites the patched binary; re-apply it
+  with `make indi-core` and the install steps above if the alert comes back.
 
 ### B3 · The Back key left a sheet open and acted on the screen behind it
 
