@@ -74,6 +74,22 @@ class PlanSearchControllerTest {
     }
 
     @Test
+    fun nameMatchingIgnoresCaseSpacesAndPunctuation() {
+        for (q in listOf("m31", "M31", "m 31", "M-31")) {
+            val f = Fixture(AppState(searchType = null, query = q))
+            f.reply(EkosEvent.AstroNames(listOf("M 31", "NGC 7000", "Andromeda Galaxy")))
+            val asked = f.commands("astro_get_objects_info").single()["names"]!!.jsonArray.map { it.jsonPrimitive.content }
+            assertEquals(q, listOf("M 31"), asked)
+        }
+        val g = Fixture(AppState(searchType = null, query = "ngc7000"))
+        g.reply(EkosEvent.AstroNames(listOf("M 31", "NGC 7000")))
+        assertEquals(1, g.state.value.wireSearchMatchCount)
+        val h = Fixture(AppState(searchType = 8, query = "ANDROMEDA"))
+        h.reply(EkosEvent.AstroSearchResult(listOf("M 31", "Andromeda Galaxy", "M 33")))
+        assertEquals(1, h.state.value.wireSearchMatchCount)
+    }
+
+    @Test
     fun aShortTypedNameLooksUpNothing() {
         val f = Fixture(AppState(searchType = null, query = "m"))
         f.reply(EkosEvent.AstroNames(listOf("M31", "M3")))

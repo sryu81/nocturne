@@ -176,11 +176,17 @@ fun PlanScreen(
     )
 }
 
-/** Object-type picker: one `SkyObject::TYPE` per search. Tapping the selected type deselects it,
- *  giving a plain name search across every catalog. */
+/** Object-type picker: "All" (the default, a name search across every catalog, `searchType` null)
+ *  first, then one `SkyObject::TYPE` per search. Tapping the selected type goes back to All. */
 @Composable
 private fun SearchTypeRow(state: AppState, ctrl: SessionController) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        PlanChip(
+            text = "All",
+            selected = state.searchType == null,
+            onClick = { ctrl.setSearchType(null) },
+            modifier = Modifier.padding(end = 6.dp),
+        )
         SEARCH_TYPES.forEach { type ->
             PlanChip(
                 text = type.label,
@@ -309,7 +315,7 @@ private fun ResultsList(
         TextC(
             when {
                 state.searchType == null && state.query.trim().length < 2 && matches.isEmpty() ->
-                    "Pick an object type, or type a name to search every catalog"
+                    "Type a name to search every catalog, or pick an object type"
                 matchCount == null && matches.isEmpty() -> "Waiting for Ekos to answer the first search…"
                 // Only the direct name lookup hit; it falls outside this type/filter search.
                 (matchCount ?: 0) == 0 && matches.isNotEmpty() -> "Name match · outside this type/filter search"

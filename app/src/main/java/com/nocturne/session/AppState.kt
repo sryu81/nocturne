@@ -185,8 +185,9 @@ data class AppState(
     val query: String = "",
     val chips: List<Int> = listOf(0),
     /** `astro_search_objects`' `type`: a `SkyObject::TYPE` value, one of [SEARCH_TYPES].
-     *  Null = no type: nothing listed until the user types, then names from every catalog. */
-    val searchType: Int? = SEARCH_TYPES.first().skyType,
+     *  Null = the "All" chip, the default: nothing listed until the user types, then names from
+     *  every catalog (the rig's and the bundled ones). */
+    val searchType: Int? = null,
     /** `astro_search_objects`' `maxMagnitude`; the server only honours it for DSO types. */
     val searchMaxMag: Int = 10,
     /** Empty = nothing picked yet; Plan tab shows a "pick a target" hint instead of the target card. */

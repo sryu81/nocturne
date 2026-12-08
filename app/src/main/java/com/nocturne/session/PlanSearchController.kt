@@ -47,6 +47,10 @@ internal class PlanSearchController(
     // No-type name search: every name KStars knows (astro_get_names), fetched once per
     // connection on first need and filtered locally like lastSearchNames.
     private var allNames: List<String>? = null
+    // The same lists reduced by searchKey (letters and digits, lower-case), index for index, so a
+    // typed "m31", "M31" or "ngc7000" finds "M 31" and "NGC 7000". Computed once per reply.
+    private var allNameKeys: List<String> = emptyList()
+    private var lastSearchKeys: List<String> = emptyList()
     private var allNamesRequested = false
     // Typed-name lookup (astro_get_object_info): finds names the type search misses (other type,
     // below the altitude cutoff, no catalogued magnitude). One request in flight at a time;
@@ -60,10 +64,12 @@ internal class PlanSearchController(
     fun reduce(s: AppState, event: EkosEvent): AppState? = when (event) {
         is EkosEvent.AstroSearchResult -> {
             lastSearchNames = event.names
+            lastSearchKeys = event.names.map(::searchKey)
             resetSearchResults(s)
         }
         is EkosEvent.AstroNames -> {
             allNames = event.names
+            allNameKeys = event.names.map(::searchKey)
             resetSearchResults(s)
         }
         is EkosEvent.AstroObjectInfo -> {
@@ -130,18 +136,25 @@ internal class PlanSearchController(
 
     /** Names matching the typed query, before the [SEARCH_RESULT_CAP] cut. With a type: that
      *  search's names (all of them for a blank query). Without one: nothing until the query is
-     *  [minLookupLength]+ chars, then every catalog's names, prefix matches first. */
+     *  [minLookupLength]+ chars, then every catalog's names, prefix matches first. Matching ignores
+     *  case, spaces and punctuation ([searchKey]), as the bundled catalogues do. */
     private fun matchingSearchNames(s: AppState): List<String> {
         val q = s.query.trim()
+        val key = searchKey(q)
         if (s.searchType == null) {
             val names = allNames ?: return emptyList()
-            if (q.length < minLookupLength) return emptyList()
-            val (prefix, rest) = names.filter { it.contains(q, ignoreCase = true) }
-                .partition { it.startsWith(q, ignoreCase = true) }
+            if (q.length < minLookupLength || key.isEmpty()) return emptyList()
+            val prefix = mutableListOf<String>()
+            val rest = mutableListOf<String>()
+            names.forEachIndexed { i, name ->
+                val k = allNameKeys[i]
+                if (k.startsWith(key)) prefix += name else if (k.contains(key)) rest += name
+            }
             return prefix + rest
         }
         val names = lastSearchNames ?: return emptyList()
-        return if (q.isBlank()) names else names.filter { it.contains(q, ignoreCase = true) }
+        if (key.isEmpty()) return names
+        return names.filterIndexed { i, _ -> lastSearchKeys[i].contains(key) }
     }
 
     /**
