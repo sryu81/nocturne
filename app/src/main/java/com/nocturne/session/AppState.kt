@@ -1121,6 +1121,14 @@ val Target.displayName: String get() = when {
  * ("NGC 7000"), not nicknames ("North America"), so use `id`, except for custom targets whose
  * `id` is a synthetic `"custom_N"`; those use what the user typed.
  */
+/**
+ * Whether the phone, not KStars, places this target: bundled-catalogue objects and custom targets
+ * with readable coordinates. Their altitude curve comes from [LocalSky] and goto goes by RA/Dec,
+ * since KStars cannot resolve their names. A custom target whose coords don't parse (saved before
+ * the RA/Dec form) still goes by name.
+ */
+val Target.placedByPhone: Boolean get() = (bundled || custom) && raDecDegrees != null
+
 val Target.realLookupName: String get() = if (custom) common.ifBlank { id } else id.ifBlank { common }
 
 /**

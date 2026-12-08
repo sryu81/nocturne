@@ -50,6 +50,8 @@ import com.nocturne.session.formatHm
 import com.nocturne.session.formatSiteTime
 import com.nocturne.session.realDayFraction
 import com.nocturne.session.realDayWindow
+import com.nocturne.session.CoordInput
+import com.nocturne.session.raDecDegrees
 import com.nocturne.session.realLookupName
 import com.nocturne.session.realNightWindow
 import com.nocturne.session.realUsableSeconds
@@ -581,18 +583,12 @@ private fun UserTargetRow(
             IconBtn(icon = if (editing) Phosphor.CaretUp else Phosphor.CaretDown, onClick = onToggleEdit, size = 28)
         }
         if (editing) {
-            var name by remember(tg.id) { mutableStateOf(tg.common) }
-            var coords by remember(tg.id) { mutableStateOf(tg.coords) }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp)) {
-                EditableField("NAME", name) { name = it }
-                Spacer(Modifier.height(8.dp))
-                EditableField("COORDS", coords) { coords = it }
-                Spacer(Modifier.height(8.dp))
-                com.nocturne.ui.components.NocturneButton(
-                    text = "Save",
-                    onClick = { onSave(name, coords) },
-                    style = com.nocturne.ui.components.BtnStyle.OUTLINE,
-                    modifier = Modifier.fillMaxWidth().height(38.dp),
+            // A target saved before this form may hold free text: it goes in the RA field to be fixed.
+            val (ra, dec) = tg.raDecDegrees?.let { (r, d) -> CoordInput.editableFields(r, d) } ?: (tg.coords to "")
+            Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp)) {
+                CustomTargetForm(
+                    key = tg.id, initialName = tg.common, initialRa = ra, initialDec = dec,
+                    confirmText = "Save", onConfirm = onSave, onCancel = onToggleEdit,
                 )
             }
         }
@@ -601,17 +597,58 @@ private fun UserTargetRow(
 
 @Composable
 private fun AddUserTargetForm(onAdd: (name: String, coords: String) -> Unit, onCancel: () -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var coords by remember { mutableStateOf("") }
-    Column(
+    Box(
         Modifier
             .fillMaxWidth()
             .background(NocturneTheme.colors.bg, RoundedCornerShape(4.dp))
             .padding(12.dp),
     ) {
-        EditableField("NAME", name) { name = it }
+        CustomTargetForm(key = "new", initialName = "", initialRa = "", initialDec = "", confirmText = "Add", onConfirm = onAdd, onCancel = onCancel)
+    }
+}
+
+/**
+ * Name, RA and Dec (J2000) for a custom target. The fields take what catalogues print
+ * ([CoordInput]: spaces, colons, h/m/s or °′″, or decimal degrees); a line under them says how the
+ * text was read, so a wrong guess shows before it is saved. Pasting RA and Dec together into the RA
+ * field splits them. The button stays off until the name is set and both coordinates read.
+ */
+@Composable
+private fun CustomTargetForm(
+    key: String,
+    initialName: String,
+    initialRa: String,
+    initialDec: String,
+    confirmText: String,
+    onConfirm: (name: String, coords: String) -> Unit,
+    onCancel: () -> Unit,
+) {
+    val c = NocturneTheme.colors
+    val t = NocturneTheme.type
+    var name by remember(key) { mutableStateOf(initialName) }
+    var raText by remember(key) { mutableStateOf(initialRa) }
+    var decText by remember(key) { mutableStateOf(initialDec) }
+    val ra = CoordInput.parseRa(raText)
+    val dec = CoordInput.parseDec(decText)
+    Column(Modifier.fillMaxWidth()) {
+        EditableField("NAME", name, placeholder = "e.g. Cave Nebula") { name = it }
         Spacer(Modifier.height(8.dp))
-        EditableField("COORDS", coords) { coords = it }
+        EditableField("RA (J2000)", raText, placeholder = "22 56 48  ·  22h56m48s  ·  344.2") { typed ->
+            val both = CoordInput.splitCombined(typed)
+            if (both != null && CoordInput.parseRa(typed) == null) {
+                raText = both.first; decText = both.second
+            } else raText = typed
+        }
+        Spacer(Modifier.height(8.dp))
+        EditableField("DEC (J2000)", decText, placeholder = "+62 37 00  ·  +62°37′  ·  62.62") { decText = it }
+        Spacer(Modifier.height(6.dp))
+        val (line, color) = when {
+            ra != null && dec != null -> "Reads as ${CoordInput.format(ra, dec)}" to c.ok
+            raText.isNotBlank() && ra == null -> "RA not readable — hours min sec (22 56 48), or degrees (344.2)" to c.warn
+            decText.isNotBlank() && dec == null -> "Dec not readable — deg min sec (+62 37 00), or degrees (62.62)" to c.warn
+            else -> "Spaces, colons, h m s or ° ′ ″ all work. A plain decimal RA is degrees; add h for hours." to c.textFaint
+        }
+        TextC(line, style = t.MonoMicro, color = color)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth()) {
             com.nocturne.ui.components.NocturneButton(
@@ -622,9 +659,10 @@ private fun AddUserTargetForm(onAdd: (name: String, coords: String) -> Unit, onC
             )
             Spacer(Modifier.width(8.dp))
             com.nocturne.ui.components.NocturneButton(
-                text = "Add",
-                onClick = { onAdd(name, coords) },
+                text = confirmText,
+                onClick = { if (ra != null && dec != null) onConfirm(name.trim(), CoordInput.format(ra, dec)) },
                 style = com.nocturne.ui.components.BtnStyle.OUTLINE,
+                enabled = name.isNotBlank() && ra != null && dec != null,
                 modifier = Modifier.weight(1f).height(38.dp),
             )
         }
@@ -632,7 +670,7 @@ private fun AddUserTargetForm(onAdd: (name: String, coords: String) -> Unit, onC
 }
 
 @Composable
-private fun EditableField(label: String, value: String, onChange: (String) -> Unit) {
+private fun EditableField(label: String, value: String, placeholder: String = "", onChange: (String) -> Unit) {
     val c = NocturneTheme.colors
     val t = NocturneTheme.type
     Column {
@@ -647,6 +685,9 @@ private fun EditableField(label: String, value: String, onChange: (String) -> Un
                 .padding(horizontal = 8.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
+            if (value.isEmpty() && placeholder.isNotEmpty()) {
+                TextC(placeholder, style = t.Mono14, color = c.textFaint)
+            }
             BasicTextField(
                 value = value,
                 onValueChange = onChange,

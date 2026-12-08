@@ -194,7 +194,13 @@ abstract class AbstractLocalSessionController : SessionController {
     }
 
     override fun editUserTarget(id: String, name: String, coords: String) = update { s ->
-        s.copy(userTargets = s.userTargets.map { if (it.id == id) it.copy(common = name, coords = coords) else it })
+        if (name.isBlank()) return@update s
+        s.copy(
+            userTargets = s.userTargets.map { if (it.id == id) it.copy(common = name, coords = coords) else it },
+            // The framed copy too, so goto and the target card use the new coordinates.
+            targetSnapshot = s.targetSnapshot?.let { if (it.id == id) it.copy(common = name, coords = coords) else it },
+            editingUserTargetId = null,
+        )
     }
 
     override fun removeUserTarget(id: String) = update { s ->

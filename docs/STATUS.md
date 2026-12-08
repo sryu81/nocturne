@@ -20,7 +20,9 @@ catalog, device list with INDI property panels.
 the rig ships NGC/IC only, so **Sh2, LBN, LDN, vdB and Barnard** (3,732 objects) are packed in the
 APK, `tools/build_nebula_catalog.py`, with rise/set computed on the phone and goto by RA/Dec —
 unverified on the rig),
-"My targets", altitude chart with the Moon, framing card with camera FOV and rotator angle over an
+"My targets" (name + RA/Dec J2000 fields that take spaces, colons, h m s, ° ′ ″ or decimal
+degrees, with a live "Reads as" line; RA and Dec pasted together split; goto by RA/Dec and a
+phone-computed altitude curve, unverified on the rig), altitude chart with the Moon, framing card with camera FOV and rotator angle over an
 **offline DSS2 sky atlas** (no internet needed; CDS online only as fallback, never on the rig's
 network), goto and goto & center, add to sequence.
 

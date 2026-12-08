@@ -224,10 +224,10 @@ internal class PlanSearchController(
 
     /**
      * The site's location arrived ([EkosEvent.AstroLocation], already folded into [s]): bundled rows
-     * and a framed bundled target can now get their altitude data.
+     * and a framed target the phone places ([placedByPhone]) can now get their altitude data.
      */
     fun withSite(s: AppState): AppState {
-        val target = s.findTarget(s.targetId)?.takeIf { it.bundled }
+        val target = s.findTarget(s.targetId)?.takeIf { it.placedByPhone }
         val rs = target?.let { t -> t.raDecDegrees?.let { (ra, de) -> localRiseset(s, t.realLookupName, ra, de) } }
         return s.copy(
             wireSearchResults = buildSearchResults(s),
@@ -337,7 +337,7 @@ internal class PlanSearchController(
     fun ensureTargetRiseset(targetId: String) {
         val target = ctx.state().findTarget(targetId) ?: return
         val name = target.realLookupName
-        if (target.bundled) {
+        if (target.placedByPhone) {
             // The rig cannot resolve this name: compute the curve here, and ask the rig for the Moon only.
             val (ra, de) = target.raDecDegrees ?: return
             ctx.update { s -> localRiseset(s, name, ra, de)?.let { s.copy(wireTargetRiseset = it) } ?: s }

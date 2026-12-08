@@ -1103,14 +1103,14 @@ class EkosRemoteController(
 
     /**
      * Slews to [target]: by name (`mount_goto_target`, KStars resolves it) for the rig's own
-     * objects, by RA/Dec (`mount_goto_rade`) for bundled-catalogue objects KStars does not know.
+     * objects, by RA/Dec (`mount_goto_rade`) for those KStars does not know ([placedByPhone]).
      * `Mount::slew` takes the coordinates as of date (JNow) whatever `isJ2000` says (that flag only
      * switches the mount panel's display), so the J2000 position is precessed here first; plate-solve
      * centering takes up the small rest (nutation, aberration). `ra`/`de` go through `dms::fromString`.
      */
     private fun sendGoto(target: Target) {
         val raDec = target.raDecDegrees
-        if (target.bundled && raDec != null) {
+        if (target.placedByPhone && raDec != null) {
             val (raNow, deNow) = LocalSky.precess(raDec.first, raDec.second, System.currentTimeMillis() / 1000)
             val (ra, de) = sexagesimalRaDec(raNow, deNow)
             client.sendCommand(Commands.MOUNT_GOTO_RADE, buildJsonObject {
