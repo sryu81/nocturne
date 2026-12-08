@@ -310,6 +310,11 @@ private fun NocturneShell(
                 com.nocturne.ui.frames.FrameExpandOverlay(state = state, ctrl = ctrl)
             }
 
+            // Over the expand overlay, which can open it too.
+            if (state.zoomFrameId != null) {
+                com.nocturne.ui.frames.FrameZoomViewer(state = state, ctrl = ctrl)
+            }
+
             // Currently unreachable: FlipBanner's FLIP NOW/DEFER are disabled (no wire command), so
             // pendingFlipConfirm is never set. Kept for when a trigger exists.
             state.pendingFlipConfirm?.let { pending ->

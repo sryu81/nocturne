@@ -53,6 +53,8 @@ abstract class AbstractLocalSessionController : SessionController {
     override fun openControlsModule(module: ControlsModule?) = update { it.copy(controlsModule = module) }
     override fun expandFrame(id: String) = update { it.copy(expandedFrameId = id) }
     override fun closeFrameExpand() = update { it.copy(expandedFrameId = null) }
+    override fun openFrameZoom(id: String) = update { it.copy(zoomFrameId = id) }
+    override fun closeFrameZoom() = update { it.copy(zoomFrameId = null) }
     // Changing category also clears the drilled-into target so the picker never keeps a stale one.
     override fun selectFrameCategory(category: FrameCategory?) = update {
         it.copy(frameCategory = category, frameTarget = null)
@@ -240,7 +242,7 @@ abstract class AbstractLocalSessionController : SessionController {
 
     override open fun deleteFrames(ids: List<String>) = update { s ->
         val gone = ids.toSet()
-        s.copy(frameRows = s.frameRows.filter { it.id.toString() !in gone }, expandedFrameId = s.expandedFrameId?.takeIf { it !in gone })
+        s.copy(frameRows = s.frameRows.filter { it.id.toString() !in gone }, expandedFrameId = s.expandedFrameId?.takeIf { it !in gone }, zoomFrameId = s.zoomFrameId?.takeIf { it !in gone })
     }
 
     override open fun toggleDevice(key: String) = update { s ->

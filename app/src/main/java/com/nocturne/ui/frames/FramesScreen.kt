@@ -373,6 +373,7 @@ private fun FrameListScreen(
                                     else ctrl.expandFrame(f.id.toString())
                                 },
                                 onLongPress = { f -> selecting = true; picked = picked + f.id },
+                                onDoubleTap = { f -> if (!selecting) ctrl.openFrameZoom(f.id.toString()) },
                             )
                         },
                     )
@@ -401,6 +402,7 @@ private fun FrameGrid(
     selected: Set<Long>,
     onTap: (FrameEntity) -> Unit,
     onLongPress: (FrameEntity) -> Unit,
+    onDoubleTap: (FrameEntity) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rows.chunked(3).forEach { rowItems ->
@@ -409,7 +411,7 @@ private fun FrameGrid(
                     FrameThumb(
                         f, Modifier.weight(1f),
                         selecting = selecting, isSelected = f.id in selected,
-                        onClick = { onTap(f) }, onLongClick = { onLongPress(f) },
+                        onClick = { onTap(f) }, onLongClick = { onLongPress(f) }, onDoubleClick = { onDoubleTap(f) },
                     )
                 }
                 repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
@@ -427,6 +429,7 @@ private fun FrameThumb(
     isSelected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onDoubleClick: () -> Unit,
 ) {
     val c = NocturneTheme.colors
     val t = NocturneTheme.type
@@ -435,7 +438,7 @@ private fun FrameThumb(
             .aspectRatio(1f)
             .clip(RoundedCornerShape(6.dp))
             .background(c.surfaceDeep)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onDoubleClick = onDoubleClick),
     ) {
         MediaFramePreviewFile(f.filePath, Modifier.fillMaxSize(), hatchColor = c.surfaceRaised)
         if (!f.keep) {
@@ -471,10 +474,12 @@ private fun FrameThumb(
 }
 
 /**
- * Full-screen frame preview; tap anywhere, the close button, or back dismisses it. The info
+ * Full-screen frame preview; tap anywhere, the close button, or back dismisses it; double-tap
+ * opens the zoom viewer ([FrameZoomViewer]). The info
  * panel lists every field the row has (target/filter/coordinates only for Plan captures),
  * plus a solver placeholder.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun FrameExpandOverlay(state: AppState, ctrl: SessionController) {
     val frame = state.frameRows.firstOrNull { it.id.toString() == state.expandedFrameId } ?: return
@@ -485,10 +490,11 @@ fun FrameExpandOverlay(state: AppState, ctrl: SessionController) {
         Box(
             Modifier
                 .fillMaxSize()
-                .clickable(
+                .combinedClickable(
                     indication = null,
                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                     onClick = ctrl::closeFrameExpand,
+                    onDoubleClick = { ctrl.openFrameZoom(frame.id.toString()) },
                 ),
         ) {
             MediaFramePreviewFile(frame.filePath, Modifier.fillMaxSize(), hatchColor = c.surfaceRaised)

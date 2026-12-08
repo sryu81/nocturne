@@ -27,6 +27,9 @@ interface SessionController {
     fun openControlsModule(module: ControlsModule?)
     fun expandFrame(id: String)
     fun closeFrameExpand()
+    /** Opens the landscape, pinch-to-zoom viewer for one frame (double-tap a thumbnail). */
+    fun openFrameZoom(id: String)
+    fun closeFrameZoom()
     /** Frames tab top-level nav; null returns to the Preview/Plan picker. */
     fun selectFrameCategory(category: FrameCategory?)
 

@@ -121,6 +121,11 @@ data class AppState(
     /** Frames tab: id of the frame expanded to a full-screen overlay, if any. */
     val expandedFrameId: String? = null,
     /**
+     * The frame open in the zoom viewer ([com.nocturne.ui.frames.FrameZoomViewer]). Kept here, not
+     * in the composable, because the viewer turns the screen to landscape, which recreates the activity.
+     */
+    val zoomFrameId: String? = null,
+    /**
      * Frames tab navigation (local only). Null [frameCategory] = Preview/Plan picker. Under
      * [FrameCategory.PLAN], null [frameTarget] shows the target list, non-null that target's frames.
      */
