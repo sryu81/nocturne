@@ -157,6 +157,12 @@ interface FrameDao {
     @Query("UPDATE frames SET keep = :keep WHERE id = :id")
     suspend fun setKeep(id: Long, keep: Boolean)
 
+    @Query("SELECT filePath FROM frames WHERE id IN (:ids)")
+    suspend fun filePaths(ids: List<Long>): List<String>
+
+    @Query("DELETE FROM frames WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+
     @Query("SELECT * FROM frames ORDER BY timestampMs DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<FrameEntity>>
 }
@@ -193,4 +199,15 @@ class FrameRepository(context: Context) {
 
     fun observeAll(): Flow<List<FrameEntity>> = dao.observeAll()
     suspend fun setKeep(id: Long, keep: Boolean) = dao.setKeep(id, keep)
+
+    /**
+     * Deletes the phone copies: the image files, then their rows. The rig's originals are never
+     * touched. Chunked to stay under SQLite's bound-variable limit.
+     */
+    suspend fun delete(ids: List<Long>) {
+        ids.chunked(500).forEach { chunk ->
+            dao.filePaths(chunk).forEach { File(it).delete() }
+            dao.deleteByIds(chunk)
+        }
+    }
 }

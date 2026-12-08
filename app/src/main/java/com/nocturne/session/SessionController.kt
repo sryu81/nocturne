@@ -121,6 +121,8 @@ interface SessionController {
     fun setEkosRemoteNotifications(enabled: Boolean)
     fun setEkosRemoteSound(enabled: Boolean)
     fun toggleCut(id: String)
+    /** Deletes frames by [FrameEntity.id] from the phone only (file + row); the rig keeps its originals. */
+    fun deleteFrames(ids: List<String>)
     fun toggleDevice(key: String)
     fun selectDeviceName(key: String, name: String)
     fun setTrainRole(slot: TrainSlot, role: TrainRole, value: String)

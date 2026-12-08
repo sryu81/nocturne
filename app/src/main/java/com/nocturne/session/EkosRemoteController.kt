@@ -970,6 +970,13 @@ class EkosRemoteController(
         super.toggleCut(id)
     }
 
+    /** Phone copy only: Room rows + image files. Room's Flow then re-emits the shorter list. */
+    override fun deleteFrames(ids: List<String>) {
+        val longs = ids.mapNotNull { it.toLongOrNull() }
+        if (longs.isNotEmpty() && frameRepo != null) scope.launch { frameRepo.delete(longs) }
+        super.deleteFrames(ids)
+    }
+
     /** DPad keys "N"/"S"/"E"/"W" are mount_set_motion's `direction` values as-is. */
     override fun setSlewDir(key: String) {
         client.sendCommand(Commands.MOUNT_SET_MOTION, buildJsonObject { put("direction", key); put("action", true) })

@@ -230,6 +230,11 @@ abstract class AbstractLocalSessionController : SessionController {
         s.copy(frameRows = s.frameRows.map { if (it.id.toString() == id) it.copy(keep = !it.keep) else it })
     }
 
+    override open fun deleteFrames(ids: List<String>) = update { s ->
+        val gone = ids.toSet()
+        s.copy(frameRows = s.frameRows.filter { it.id.toString() !in gone }, expandedFrameId = s.expandedFrameId?.takeIf { it !in gone })
+    }
+
     override open fun toggleDevice(key: String) = update { s ->
         s.copy(devOff = if (s.devOff.contains(key)) s.devOff - key else s.devOff + key)
     }

@@ -1,7 +1,9 @@
 package com.nocturne.ui.frames
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
@@ -18,7 +20,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,13 +38,16 @@ import com.nocturne.session.formatRaHours
 import com.nocturne.session.keepCount
 import com.nocturne.session.rejectCount
 import com.nocturne.session.rigStorageSummary
+import com.nocturne.ui.components.BtnStyle
 import com.nocturne.ui.components.Card
 import com.nocturne.ui.components.HfrRunChart
 import com.nocturne.ui.components.IconBtn
 import com.nocturne.ui.components.MediaFramePreviewFile
+import com.nocturne.ui.components.NocturneButton
 import com.nocturne.ui.components.TabItem
 import com.nocturne.ui.components.TabPane
 import com.nocturne.ui.components.TextC
+import com.nocturne.ui.components.WindowConfirmDialog
 import com.nocturne.ui.icons.Phosphor
 import com.nocturne.ui.theme.NocturneTheme
 import java.io.File
@@ -251,6 +259,7 @@ private fun TargetRow(target: String, rows: List<FrameEntity>, onClick: () -> Un
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun FrameListScreen(
     title: String,
@@ -262,54 +271,146 @@ private fun FrameListScreen(
 ) {
     val c = NocturneTheme.colors
     val t = NocturneTheme.type
-    TabPane(
-        landscape = landscape,
-        modifier = modifier,
-        items = buildList {
-            add(TabItem(full = true) { BackHeader(title, onBack) })
-            if (rows.isEmpty()) {
-                add(
-                    TabItem(full = true) {
-                        Card {
-                            TextC("No frames yet", style = t.Body135, color = c.text)
-                            Spacer(Modifier.height(4.dp))
-                            TextC(
-                                "Real captures land here as they arrive over the Media channel.",
-                                style = t.Body13, color = c.textMuted,
+    // Selection is screen-local UI state: it resets on leaving the list and never reaches the controller.
+    var selecting by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf(emptySet<Long>()) }
+    var confirming by remember { mutableStateOf(false) }
+    // Rows can vanish under the selection (a delete elsewhere); only count ids still shown.
+    val selected = picked.intersect(rows.map { it.id }.toSet())
+    fun exitSelect() { selecting = false; picked = emptySet(); confirming = false }
+    androidx.activity.compose.BackHandler(enabled = selecting, onBack = ::exitSelect)
+    LaunchedEffect(selecting, rows.isEmpty()) { if (selecting && rows.isEmpty()) exitSelect() }
+
+    Box(modifier) {
+        TabPane(
+            landscape = landscape,
+            modifier = Modifier,
+            items = buildList {
+                if (selecting) {
+                    add(
+                        TabItem(full = true) {
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconBtn(icon = Phosphor.X, onClick = ::exitSelect, size = 34)
+                                    Spacer(Modifier.width(10.dp))
+                                    TextC("${selected.size} selected", style = t.Body135, color = c.text)
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    NocturneButton(
+                                        text = "All",
+                                        onClick = { picked = rows.map { it.id }.toSet() },
+                                        style = BtnStyle.SUBTLE,
+                                        modifier = Modifier.weight(1f).height(40.dp),
+                                    )
+                                    NocturneButton(
+                                        text = "Cut (${rows.count { !it.keep }})",
+                                        onClick = { picked = rows.filter { !it.keep }.map { it.id }.toSet() },
+                                        style = BtnStyle.SUBTLE,
+                                        modifier = Modifier.weight(1f).height(40.dp),
+                                    )
+                                    NocturneButton(
+                                        text = "Delete",
+                                        onClick = { confirming = true },
+                                        style = BtnStyle.DANGER,
+                                        enabled = selected.isNotEmpty(),
+                                        modifier = Modifier.weight(1f).height(40.dp),
+                                    )
+                                }
+                            }
+                        },
+                    )
+                } else {
+                    add(TabItem(full = true) { BackHeader(title, onBack) })
+                }
+                if (rows.isEmpty()) {
+                    add(
+                        TabItem(full = true) {
+                            Card {
+                                TextC("No frames yet", style = t.Body135, color = c.text)
+                                Spacer(Modifier.height(4.dp))
+                                TextC(
+                                    "Real captures land here as they arrive over the Media channel.",
+                                    style = t.Body13, color = c.textMuted,
+                                )
+                            }
+                        },
+                    )
+                } else {
+                    add(
+                        TabItem(full = true) {
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextC(
+                                        "${rows.count { it.keep }} kept · ${rows.count { !it.keep }} cut",
+                                        style = t.MonoSmall, color = c.textMuted,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (!selecting) {
+                                        TextC(
+                                            "SELECT", style = t.MonoSmall, color = c.accent400,
+                                            modifier = Modifier.clickable { selecting = true }.padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                // Reversed so the run reads left-to-right in capture order.
+                                HfrRunChart(
+                                    values = rows.mapNotNull { it.hfr?.toFloat() }.asReversed(),
+                                    modifier = Modifier.fillMaxWidth().height(60.dp),
+                                )
+                            }
+                        },
+                    )
+                    add(
+                        TabItem(full = true) {
+                            FrameGrid(
+                                rows = rows,
+                                selecting = selecting,
+                                selected = selected,
+                                onTap = { f ->
+                                    if (selecting) picked = if (f.id in picked) picked - f.id else picked + f.id
+                                    else ctrl.expandFrame(f.id.toString())
+                                },
+                                onLongPress = { f -> selecting = true; picked = picked + f.id },
                             )
-                        }
-                    },
-                )
-            } else {
-                add(
-                    TabItem(full = true) {
-                        Column {
-                            TextC(
-                                "${rows.count { it.keep }} kept · ${rows.count { !it.keep }} cut",
-                                style = t.MonoSmall, color = c.textMuted,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            // Reversed so the run reads left-to-right in capture order.
-                            HfrRunChart(
-                                values = rows.mapNotNull { it.hfr?.toFloat() }.asReversed(),
-                                modifier = Modifier.fillMaxWidth().height(60.dp),
-                            )
-                        }
-                    },
-                )
-                add(TabItem(full = true) { FrameGrid(rows, ctrl) })
-            }
-        },
-    )
+                        },
+                    )
+                }
+            },
+        )
+        if (confirming) {
+            WindowConfirmDialog(
+                title = "Delete ${selected.size} frame${if (selected.size == 1) "" else "s"}?",
+                message = "Removes the copies on this phone only. The originals on the rig are not touched.",
+                confirmText = "Delete",
+                onConfirm = {
+                    ctrl.deleteFrames(selected.map { it.toString() })
+                    exitSelect()
+                },
+                onDismiss = { confirming = false },
+            )
+        }
+    }
 }
 
 @Composable
-private fun FrameGrid(rows: List<FrameEntity>, ctrl: SessionController) {
+private fun FrameGrid(
+    rows: List<FrameEntity>,
+    selecting: Boolean,
+    selected: Set<Long>,
+    onTap: (FrameEntity) -> Unit,
+    onLongPress: (FrameEntity) -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rows.chunked(3).forEach { rowItems ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 rowItems.forEach { f ->
-                    FrameThumb(f, Modifier.weight(1f)) { ctrl.expandFrame(f.id.toString()) }
+                    FrameThumb(
+                        f, Modifier.weight(1f),
+                        selecting = selecting, isSelected = f.id in selected,
+                        onClick = { onTap(f) }, onLongClick = { onLongPress(f) },
+                    )
                 }
                 repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
             }
@@ -317,8 +418,16 @@ private fun FrameGrid(rows: List<FrameEntity>, ctrl: SessionController) {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun FrameThumb(f: FrameEntity, modifier: Modifier, onClick: () -> Unit) {
+private fun FrameThumb(
+    f: FrameEntity,
+    modifier: Modifier,
+    selecting: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
     val c = NocturneTheme.colors
     val t = NocturneTheme.type
     Box(
@@ -326,7 +435,7 @@ private fun FrameThumb(f: FrameEntity, modifier: Modifier, onClick: () -> Unit) 
             .aspectRatio(1f)
             .clip(RoundedCornerShape(6.dp))
             .background(c.surfaceDeep)
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         MediaFramePreviewFile(f.filePath, Modifier.fillMaxSize(), hatchColor = c.surfaceRaised)
         if (!f.keep) {
@@ -341,6 +450,22 @@ private fun FrameThumb(f: FrameEntity, modifier: Modifier, onClick: () -> Unit) 
                     .background(c.bg.copy(alpha = 0.7f), RoundedCornerShape(2.dp))
                     .padding(horizontal = 3.dp, vertical = 1.dp),
             )
+        }
+        if (selecting) {
+            if (isSelected) {
+                Box(Modifier.fillMaxSize().border(3.dp, c.accent, RoundedCornerShape(6.dp)))
+            }
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(5.dp)
+                    .size(20.dp)
+                    .background(if (isSelected) c.accent else c.bg.copy(alpha = 0.6f), CircleShape)
+                    .border(1.5.dp, if (isSelected) c.accent else c.textMuted, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isSelected) Phosphor.Icon(Phosphor.CheckFill, size = 12.dp, tint = c.surfaceDeep)
+            }
         }
     }
 }
