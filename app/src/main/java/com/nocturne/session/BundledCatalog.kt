@@ -93,6 +93,6 @@ internal fun sexagesimalRaDec(raDeg: Double, decDeg: Double): Pair<String, Strin
     val raTenths = Math.round(((raDeg / 15.0) % 24.0 + 24.0) % 24.0 * 36_000.0) % (24L * 36_000)
     val ra = "%02d:%02d:%04.1f".format(java.util.Locale.ROOT, raTenths / 36_000, raTenths / 600 % 60, raTenths % 600 / 10.0)
     val deSec = Math.round(kotlin.math.abs(decDeg) * 3600.0)
-    val de = "%s%02d:%02d:%02d".format(if (decDeg < 0) "-" else "+", deSec / 3600, deSec / 60 % 60, deSec % 60)
+    val de = "%s%02d:%02d:%02d".format(java.util.Locale.ROOT, if (decDeg < 0) "-" else "+", deSec / 3600, deSec / 60 % 60, deSec % 60)
     return ra to de
 }

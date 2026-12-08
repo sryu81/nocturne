@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,9 +73,10 @@ internal fun FramingWideView(state: AppState, ctrl: SessionController, tgt: Targ
         val fovDeg = state.framingFovDeg
         val cutoutFov = state.referenceImageFovDeg
         // Planned frame centre as a fraction of the image, (0.5, 0.5) = the target.
-        var fx by remember(tgt.id, tgt.coords) { mutableFloatStateOf(0.5f) }
-        var fy by remember(tgt.id, tgt.coords) { mutableFloatStateOf(0.5f) }
-        var fine by remember { mutableStateOf(false) }
+        // Saveable: turning the phone recreates the activity, and the placement must survive it.
+        var fx by rememberSaveable(tgt.id, tgt.coords) { mutableFloatStateOf(0.5f) }
+        var fy by rememberSaveable(tgt.id, tgt.coords) { mutableFloatStateOf(0.5f) }
+        var fine by rememberSaveable { mutableStateOf(false) }
         val newCenter = if (center != null && cutoutFov != null) {
             Healpix.imageFractionToSky(center.first, center.second, cutoutFov, fx.toDouble(), fy.toDouble())
         } else null
@@ -168,7 +170,6 @@ private fun WideFramingImage(
     val canPlace = fovDeg != null && cutoutFov != null && state.referenceImageJpeg != null
     // The gesture block outlives recompositions; read the latest values through these.
     val currentFine by rememberUpdatedState(fine)
-    val currentAngle by rememberUpdatedState(state.rotatorAngle)
     val currentOnMove by rememberUpdatedState(onMove)
     Box(
         modifier
@@ -179,7 +180,9 @@ private fun WideFramingImage(
                     detectTransformGestures { _, pan, _, rotation ->
                         val k = if (currentFine) 0.25f else 1f
                         currentOnMove(pan.x * k / sidePx, pan.y * k / sidePx)
-                        if (rotation != 0f) ctrl.setRotatorAngle(currentAngle + rotation * k)
+                        // The live angle, not the last composed one: events arrive faster than
+                        // recompositions, and adding to a stale value drops the twist in between.
+                        if (rotation != 0f) ctrl.setRotatorAngle((ctrl.state.value.rotatorAngle + rotation * k).mod(360.0))
                     }
                 } else Modifier,
             ),

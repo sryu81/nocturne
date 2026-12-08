@@ -645,7 +645,10 @@ private fun CustomTargetForm(
         EditableField("NAME", name, placeholder = "e.g. Cave Nebula") { name = it }
         Spacer(Modifier.height(8.dp))
         EditableField("RA (J2000)", raText, placeholder = "22 56 48  ·  22h56m48s  ·  344.2") { typed ->
-            val both = CoordInput.splitCombined(typed)
+            // Only a paste (several characters at once) splits: typed key by key, "05 35 17 0" or
+            // "05 35 17 -0" would split half-way and rewrite both fields.
+            val pasted = typed.length - raText.length > 1
+            val both = if (pasted) CoordInput.splitCombined(typed) else null
             if (both != null && CoordInput.parseRa(typed) == null) {
                 raText = both.first; decText = both.second
             } else raText = typed
@@ -717,7 +720,8 @@ private fun FramingCard(state: AppState, ctrl: SessionController, tgt: Target) {
     val t = NocturneTheme.type
     // Keyed on the coords too: moving a custom target's centre (wide view) needs a new cutout.
     LaunchedEffect(tgt.id, tgt.coords) { ctrl.ensureReferenceImage(tgt.id) }
-    var wideView by remember { mutableStateOf(false) }
+    // Saveable: turning the phone (as the wide view suggests) recreates the activity.
+    var wideView by androidx.compose.runtime.saveable.rememberSaveable(tgt.id) { mutableStateOf(false) }
     if (wideView) FramingWideView(state, ctrl, tgt, onClose = { wideView = false })
     // Solid box: where the camera is now, per the last solve. The align solution's PA comes with
     // every successful solve; the rotator push only arrives when rotator_control is on (off by

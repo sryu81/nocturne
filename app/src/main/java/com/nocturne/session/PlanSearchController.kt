@@ -352,6 +352,8 @@ internal class PlanSearchController(
         val name = target.realLookupName
         if (target.placedByPhone) {
             // The rig cannot resolve this name: compute the curve here, and ask the rig for the Moon only.
+            // A reply still owed for a previously framed rig object must not overwrite this curve.
+            pendingTargetRisesetName = null
             val (ra, de) = target.raDecDegrees ?: return
             ctx.update { s -> localRiseset(s, name, ra, de)?.let { s.copy(wireTargetRiseset = it) } ?: s }
             if (ctx.state().wireMoonRiseset == null) {
@@ -399,7 +401,9 @@ internal class PlanSearchController(
             val jpeg = offline ?: if (online) referenceImageClient.fetchCutout(raDeg, decDeg, fovDeg) else null
             // Apply only if the framed target hasn't changed meanwhile, so a slow fetch doesn't
             // land on a since-selected target.
-            if (ctx.state().referenceImageForTargetId == targetId) {
+            // ...and its position hasn't changed either (a re-centred custom target keeps its id).
+            val stillHere = ctx.state().findTarget(targetId)?.raDecDegrees == (raDeg to decDeg)
+            if (ctx.state().referenceImageForTargetId == targetId && stillHere) {
                 ctx.update {
                     it.copy(referenceImageJpeg = jpeg, referenceImageFovDeg = fovDeg.takeIf { jpeg != null }, referenceImageOffline = offline != null, referenceImageOnlineSkipped = offline == null && !online)
                 }

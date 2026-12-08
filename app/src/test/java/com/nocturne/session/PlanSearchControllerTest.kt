@@ -292,6 +292,18 @@ class PlanSearchControllerTest {
     }
 
     @Test
+    fun aLateRigReplyDoesNotOverwriteAPhonePlacedTargetsCurve() {
+        val sh2 = nebulae.find("Sh2-155")!!.toTarget(null)
+        val m31 = galaxy("M 31").toTarget(null)
+        val f = Fixture(site.copy(targetId = m31.id, targetSnapshot = m31), nebulae)
+        f.search.ensureTargetRiseset(m31.id)                       // asks the rig for M 31
+        f.state.update { it.copy(targetId = sh2.id, targetSnapshot = sh2) }
+        f.search.ensureTargetRiseset(sh2.id)                       // phone curve for Sh2-155
+        f.reply(EkosEvent.AstroObjectsRiseset(listOf(riseset("M 31", 70.0))))   // the late M 31 reply
+        assertEquals("Sh2-155", f.state.value.wireTargetRiseset!!.name)
+    }
+
+    @Test
     fun theSiteArrivingFillsInBundledAltitudes() {
         val f = Fixture(AppState(searchType = null, query = "sh2 155"), nebulae)
         f.search.runSearch()

@@ -12,10 +12,11 @@ package com.nocturne.session
  */
 object CoordInput {
 
-    private val NUMBER = Regex("""\d+(?:[.,]\d+)?""")
+    /** A decimal point only; a comma separates ("5,35,17" is three numbers). ".5" reads as 0.5. */
+    private val NUMBER = Regex("""\d*\.?\d+""")
 
     private fun numbers(text: String): List<Double> =
-        NUMBER.findAll(text).map { it.value.replace(',', '.').toDouble() }.toList()
+        NUMBER.findAll(text).map { it.value.toDouble() }.toList()
 
     /** Only digits, separators, signs and unit marks: anything else means this is not a coordinate. */
     private val ALLOWED = Regex("""[\d\s.,:+\-−hmsd°'′’"″]+""", RegexOption.IGNORE_CASE)
@@ -94,14 +95,14 @@ object CoordInput {
     fun format(raDeg: Double, decDeg: Double): String {
         val (r, d) = parts(raDeg, decDeg)
         val (neg, a) = d
-        return "%02dh%02dm%02ds %s%02d°%02d′%02d″".format(r[0], r[1], r[2], if (neg) "-" else "+", a[0], a[1], a[2])
+        return "%02dh%02dm%02ds %s%02d°%02d′%02d″".format(java.util.Locale.ROOT, r[0], r[1], r[2], if (neg) "-" else "+", a[0], a[1], a[2])
     }
 
     /** Plain, re-typeable fields for editing a stored target: "05 35 17" and "-05 23 28". */
     fun editableFields(raDeg: Double, decDeg: Double): Pair<String, String> {
         val (r, d) = parts(raDeg, decDeg)
         val (neg, a) = d
-        return "%02d %02d %02d".format(r[0], r[1], r[2]) to "%s%02d %02d %02d".format(if (neg) "-" else "+", a[0], a[1], a[2])
+        return "%02d %02d %02d".format(java.util.Locale.ROOT, r[0], r[1], r[2]) to "%s%02d %02d %02d".format(java.util.Locale.ROOT, if (neg) "-" else "+", a[0], a[1], a[2])
     }
 }
 
@@ -113,6 +114,12 @@ object CoordInput {
  */
 fun Target.withReadableCoords(): Target {
     if (!custom || raDecDegrees != null) return this
+    // Only forms that can't be misread, since nobody confirms this: sexagesimal (3+3 numbers, or a
+    // colon) or text with unit marks. Two bare decimals ("5.59 -5.39") may be hours or degrees;
+    // those stay as they were and the row asks for RA/Dec.
+    val unambiguous = coords.contains(':') || Regex("""[hmsd°'′"″]""", RegexOption.IGNORE_CASE).containsMatchIn(coords) ||
+        Regex("""\d+(?:\.\d+)?""").findAll(coords).count() >= 6
+    if (!unambiguous) return this
     val (ra, dec) = CoordInput.splitCombined(coords) ?: return this
     return copy(coords = CoordInput.format(CoordInput.parseRa(ra)!!, CoordInput.parseDec(dec)!!))
 }

@@ -13,7 +13,7 @@ class CoordInputTest {
 
     @Test
     fun raReadsEveryCommonShape() {
-        listOf("05 35 17.3", "5:35:17.3", "05h35m17.3s", "5h 35m 17.3s", "05h35.2883m", "  05 35 17,3 ").forEach {
+        listOf("05 35 17.3", "5:35:17.3", "05h35m17.3s", "5h 35m 17.3s", "05h35.2883m", "  05 35 17.3 ").forEach {
             assertEquals(it, m42Ra, CoordInput.parseRa(it)!!, 1e-3)
         }
         assertEquals(m42Ra, CoordInput.parseRa("83.822083")!!, 1e-6)   // bare decimal: degrees
@@ -38,6 +38,24 @@ class CoordInputTest {
         }
         listOf("", "north", "91", "+10 75 00", "5h", "1 2 3 4").forEach {
             assertNull(it, CoordInput.parseDec(it))
+        }
+    }
+
+    @Test
+    fun aLeadingPointAndCommasReadAsWritten() {
+        assertEquals(-0.5, CoordInput.parseDec("-.5")!!, 1e-9)
+        assertEquals((5 + 35 / 60.0 + 17 / 3600.0) * 15, CoordInput.parseRa("5,35,17")!!, 1e-6)   // commas separate
+    }
+
+    @Test
+    fun storedShapeUsesAsciiDigitsInAnyLocale() {
+        val saved = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("ar-EG"))
+            assertEquals("05h35m17s -05°23′28″", CoordInput.format(m42Ra, m42Dec))
+            assertEquals("05:35:17.3" to "-05:23:28", sexagesimalRaDec(m42Ra, m42Dec))
+        } finally {
+            java.util.Locale.setDefault(saved)
         }
     }
 
@@ -74,7 +92,6 @@ class CoordInputTest {
         val cases = mapOf(
             "05 35 17.3 -05 23 28" to "05h35m17s -05°23′28″",
             "5h35m17s -5°23'28\"" to "05h35m17s -05°23′28″",
-            "83.822083 -5.391111" to "05h35m17s -05°23′28″",
             "22 56 48 +62 37 00" to "22h56m48s +62°37′00″",
         )
         for ((old, new) in cases) {
@@ -90,6 +107,9 @@ class CoordInputTest {
         assertEquals(name, name.withReadableCoords())
         val good = Target(id = "custom_2", common = "x", coords = "05h35m17s -05°23′28″", custom = true)
         assertEquals(good, good.withReadableCoords())
+        // Two bare decimals could be hours or degrees: not converted, nobody would confirm the guess.
+        val bare = Target(id = "custom_3", common = "M 42", coords = "5.59 -5.39", custom = true)
+        assertEquals(bare, bare.withReadableCoords())
         val catalog = Target(id = "M 42", common = "M 42", coords = "05 35 17 -05 23 28")
         assertEquals(catalog, catalog.withReadableCoords())   // only custom targets are rewritten
     }

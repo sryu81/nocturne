@@ -11,7 +11,7 @@ private const val NA = "N/A"
 fun formatRa(degrees: Double?): String {
     if (degrees == null) return NA
     val secs = (((degrees % 360.0) + 360.0) % 360.0 / 15.0 * 3600.0).roundToLong() % 86_400L
-    return "%02d:%02d:%02d".format(secs / 3600, secs / 60 % 60, secs % 60)
+    return "%02d:%02d:%02d".format(java.util.Locale.ROOT, secs / 3600, secs / 60 % 60, secs % 60)
 }
 
 /** `+dd:mm:ss`. */
@@ -19,7 +19,7 @@ fun formatDec(degrees: Double?): String {
     if (degrees == null) return NA
     val secs = (abs(degrees) * 3600.0).roundToLong()
     val sign = if (degrees < 0 && secs != 0L) '-' else '+'
-    return "%c%02d:%02d:%02d".format(sign, secs / 3600, secs / 60 % 60, secs % 60)
+    return "%c%02d:%02d:%02d".format(java.util.Locale.ROOT, sign, secs / 3600, secs / 60 % 60, secs % 60)
 }
 
 /** Signed hour angle like Ekos' panel: `+1h23m`, west of the meridian positive. */
@@ -44,7 +44,7 @@ fun formatRaHours(hours: Double): String {
     val remMin = (hours - h) * 60
     val m = remMin.toInt()
     val sec = ((remMin - m) * 60).let { if (it < 0) 0.0 else it }
-    return "%02dh%02dm%02ds".format(h, m, sec.toInt())
+    return "%02dh%02dm%02ds".format(java.util.Locale.ROOT, h, m, sec.toInt())
 }
 
 /** J2000 Dec degrees → "+44°31′44″". */
@@ -55,5 +55,5 @@ fun formatDecDegrees(deg: Double): String {
     val remMin = (a - d) * 60
     val m = remMin.toInt()
     val sec = ((remMin - m) * 60).let { if (it < 0) 0.0 else it }
-    return "$sign%02d°%02d′%02d″".format(d, m, sec.toInt())
+    return "$sign%02d°%02d′%02d″".format(java.util.Locale.ROOT, d, m, sec.toInt())
 }
