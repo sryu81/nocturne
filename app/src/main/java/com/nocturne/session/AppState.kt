@@ -449,6 +449,9 @@ data class AppState(
     val wireMoonIllum: Double? = null,
     /** `astro_get_location`'s `tz`: signed UTC hour offset, needed to turn [wireDusk]/[wireDawn] into instants. */
     val wireSiteTz: Double? = null,
+    /** The rig's site (`astro_get_location`), degrees, longitude east positive. For [LocalSky]. */
+    val wireSiteLat: Double? = null,
+    val wireSiteLon: Double? = null,
     /**
      * `astro_get_objects_riseset` for the framed target, which may be a custom target that
      * search results don't cover. Fetched on target change
@@ -537,10 +540,13 @@ data class SearchType(val label: String, val skyType: Int, val usesMagnitude: Bo
  */
 val SEARCH_TYPES = listOf(
     SearchType("Galaxies", 8),
-    SearchType("Emission neb.", 5),
+    // KStars' GASEOUS_NEBULA: emission and reflection nebulae (also the bundled Sh2, LBN and vdB).
+    SearchType("Bright neb.", 5),
     SearchType("Planetary neb.", 6),
     SearchType("Open clusters", 3),
     SearchType("Globulars", 4),
+    // DARK_NEBULA: only the bundled Barnard and LDN objects; the rig's search returns none of this type.
+    SearchType("Dark neb.", 15, usesMagnitude = false),
     SearchType("Planets", 2, usesMagnitude = false),
 )
 
@@ -571,6 +577,11 @@ data class Target(
     val usable: String? = null,
     val fov: Int? = null,
     val custom: Boolean = false,
+    /**
+     * From a catalogue packed in the app ([BundledCatalog]), which KStars on the rig does not know:
+     * rise/set is computed on the phone ([LocalSky]) and goto goes by RA/Dec, not by name.
+     */
+    val bundled: Boolean = false,
     /**
      * Resolved J2000 coords/magnitude from `astro_get_objects_info`, set only for search results
      * and carried to [addToSequence]/`SequenceJob.targetRA/DEC`.
@@ -1098,7 +1109,11 @@ fun AppState.findTarget(id: String): Target? =
         ?: targetSnapshot?.takeIf { it.id == id }
 
 /** "NGC 7000 — North America"; just the name for custom targets, which have no catalog id. */
-val Target.displayName: String get() = if (custom) common else "$id — $common"
+val Target.displayName: String get() = when {
+    custom -> common
+    common.isBlank() || common == id -> id
+    else -> "$id — $common"
+}
 
 /**
  * The name to send to wire calls that resolve an object by name (`mount_goto_target`,

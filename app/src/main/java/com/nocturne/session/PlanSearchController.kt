@@ -27,6 +27,8 @@ internal class PlanSearchController(
     private val skyAtlas: SkyAtlas?,
     /** Asked before optional internet use (online framing cutout). */
     private val allowOptionalInternet: () -> Boolean,
+    /** Catalogues packed in the app that KStars lacks (Sh2, LBN, LDN, vdB, Barnard). Null = none. */
+    private val bundled: BundledCatalog? = null,
 ) {
 
     /** Plain internet fetch for reference images; independent of the wire protocol. */
@@ -68,12 +70,12 @@ internal class PlanSearchController(
             lookupInFlight = false
             if (queuedLookupQuery == null) {
                 lastLookupObject = event.obj
-                s.copy(wireSearchResults = buildSearchResults())
+                s.copy(wireSearchResults = buildSearchResults(s))
             } else s // stale — sendFollowUpCommands sends the queued query instead
         }
         is EkosEvent.AstroObjectsInfo -> {
             lastAstroObjects = event.objects
-            s.copy(wireSearchResults = buildSearchResults())
+            s.copy(wireSearchResults = buildSearchResults(s))
         }
         is EkosEvent.AstroObjectsRiseset -> {
             // This reply serves several consumers sharing one cache: the search-results merge and
@@ -91,7 +93,7 @@ internal class PlanSearchController(
             // Kept once captured; it doesn't depend on which target is framed.
             val moonEntry = event.entries.firstOrNull { it.name == "Moon" }
             s.copy(
-                wireSearchResults = buildSearchResults(),
+                wireSearchResults = buildSearchResults(s),
                 wireTargetRiseset = matched ?: s.wireTargetRiseset,
                 wireMoonRiseset = moonEntry ?: s.wireMoonRiseset,
             )
@@ -142,18 +144,95 @@ internal class PlanSearchController(
         return if (q.isBlank()) names else names.filter { it.contains(q, ignoreCase = true) }
     }
 
-    /** Clears resolved rows ahead of a fresh resolve — [sendSearchResolve] repopulates them. */
+    /**
+     * Clears the rig's resolved rows ahead of a fresh resolve — [sendSearchResolve] repopulates them.
+     * Bundled rows need no round-trip, so they show at once.
+     */
     private fun resetSearchResults(s: AppState): AppState {
         lastAstroObjects = emptyList()
         lastRiseset = emptyList()
-        return s.copy(wireSearchResults = emptyList(), wireSearchMatchCount = matchingSearchNames(s).size)
+        val local = bundledRows(s)
+        return s.copy(wireSearchResults = local.rows, wireSearchMatchCount = matchingSearchNames(s).size + local.count)
     }
 
-    /** Name-lookup match pinned first (unless the type search already has it), then the list. */
-    private fun buildSearchResults(): List<Target> {
+    /**
+     * Name-lookup match pinned first (unless the type search already has it), then the rig's list,
+     * then the bundled catalogues' matches.
+     */
+    private fun buildSearchResults(s: AppState): List<Target> {
         val lookup = lastLookupObject?.takeIf { l -> lastAstroObjects.none { it.name == l.name } }
-        return (listOfNotNull(lookup) + lastAstroObjects)
+        val rig = (listOfNotNull(lookup) + lastAstroObjects)
             .map { it.toTarget(lastRiseset.firstOrNull { rs -> rs.name == it.name }) }
+        return rig + bundledRows(s).rows
+    }
+
+    // ── Bundled catalogues ─────────────────────────────────────────────
+
+    /** The bundled matches for one query/type/filter/site/night: the first [SEARCH_RESULT_CAP] as rows, and how many matched. */
+    private class BundledRows(val key: List<Any?>, val rows: List<Target>, val count: Int)
+    private var bundledCache: BundledRows? = null
+
+    /**
+     * Bundled objects matching the typed query (and the type, if one is picked) and, for a type
+     * search, the same filters the rig's `astro_search_objects` applies ([passesFilters]). Rows carry
+     * phone-computed "X° max". Without a type nothing is listed under [minLookupLength] characters,
+     * as for the rig's names. Cached, since every search reply rebuilds the list.
+     */
+    private fun bundledRows(s: AppState): BundledRows {
+        val q = s.query.trim()
+        val key = listOf(q, s.searchType, s.chips, s.wireSiteLat, s.wireSiteLon, s.realDayWindow?.first, s.realNightWindow?.second)
+        bundledCache?.takeIf { it.key == key }?.let { return it }
+        val cat = bundled
+        val matches = when {
+            cat == null -> emptyList()
+            s.searchType == null && q.length < minLookupLength -> emptyList()
+            else -> cat.search(q, s.searchType).let { list ->
+                if (s.searchType == null) list else list.filter { passesFilters(it, s) }
+            }
+        }
+        val rows = matches.take(SEARCH_RESULT_CAP).map { it.toTarget(localRiseset(s, it.id, it.raDeg, it.decDeg)) }
+        return BundledRows(key, rows, matches.size).also { bundledCache = it }
+    }
+
+    /**
+     * The rig's type-search filters, for a bundled object: "Fits FOV" (size at least `minFOV`
+     * arcmin; unknown size passes) and "Up tonight" (an hour or more above `minAlt`, sampled hourly
+     * from now to dawn). Magnitude is not applied: these catalogues have none, which is why the rig's
+     * own search drops large nebulae. Without the site's location the altitude filter is skipped.
+     */
+    private fun passesFilters(o: BundledObject, s: AppState): Boolean {
+        val minFov = if (s.chips.contains(2)) 1.0 else 0.0
+        if (o.sizeArcmin != null && o.sizeArcmin < minFov) return false
+        if (!s.chips.contains(0)) return true
+        val lat = s.wireSiteLat ?: return true
+        val lon = s.wireSiteLon ?: return true
+        val now = java.time.Instant.now().epochSecond
+        var dawn = s.realNightWindow?.second?.epochSecond ?: return true
+        if (dawn < now) dawn += 86_400
+        val minAlt = if (s.chips.contains(1)) 40.0 else 15.0
+        return LocalSky.hoursAbove(o.raDeg, o.decDeg, lat, lon, now, dawn, minAlt) >= 3600
+    }
+
+    /** Phone-computed riseset over [AppState.realDayWindow]; null until the site and its timezone are known. */
+    private fun localRiseset(s: AppState, name: String, raDeg: Double, decDeg: Double): WireRiseset? {
+        val lat = s.wireSiteLat ?: return null
+        val lon = s.wireSiteLon ?: return null
+        val zone = s.siteZoneOffset ?: return null
+        val dayStart = s.realDayWindow?.first ?: return null
+        return LocalSky.riseset(name, raDeg, decDeg, lat, lon, dayStart, zone)
+    }
+
+    /**
+     * The site's location arrived ([EkosEvent.AstroLocation], already folded into [s]): bundled rows
+     * and a framed bundled target can now get their altitude data.
+     */
+    fun withSite(s: AppState): AppState {
+        val target = s.findTarget(s.targetId)?.takeIf { it.bundled }
+        val rs = target?.let { t -> t.raDecDegrees?.let { (ra, de) -> localRiseset(s, t.realLookupName, ra, de) } }
+        return s.copy(
+            wireSearchResults = buildSearchResults(s),
+            wireTargetRiseset = rs ?: s.wireTargetRiseset,
+        )
     }
 
     /**
@@ -220,12 +299,23 @@ internal class PlanSearchController(
                     allNamesRequested = true
                     ctx.send(Commands.ASTRO_GET_NAMES)
                 }
-                ctx.update { it.copy(wireSearchResults = emptyList(), wireSearchMatchCount = null) }
+                ctx.update { s ->
+                    val local = bundledRows(s)
+                    s.copy(wireSearchResults = local.rows, wireSearchMatchCount = local.count.takeIf { it > 0 })
+                }
             } else {
                 ctx.update { resetSearchResults(it) }
                 sendSearchResolve()
             }
             return
+        }
+        // The rig's reply replaces these (AstroSearchResult -> resetSearchResults); until then, and
+        // for the dark-nebula type the rig has no objects of, the bundled rows show on their own.
+        lastAstroObjects = emptyList()
+        lastRiseset = emptyList()
+        ctx.update { s ->
+            val local = bundledRows(s)
+            s.copy(wireSearchResults = local.rows, wireSearchMatchCount = local.count.takeIf { it > 0 })
         }
         ctx.send(Commands.ASTRO_SEARCH_OBJECTS, buildJsonObject {
             put("type", s.searchType)
@@ -247,6 +337,18 @@ internal class PlanSearchController(
     fun ensureTargetRiseset(targetId: String) {
         val target = ctx.state().findTarget(targetId) ?: return
         val name = target.realLookupName
+        if (target.bundled) {
+            // The rig cannot resolve this name: compute the curve here, and ask the rig for the Moon only.
+            val (ra, de) = target.raDecDegrees ?: return
+            ctx.update { s -> localRiseset(s, name, ra, de)?.let { s.copy(wireTargetRiseset = it) } ?: s }
+            if (ctx.state().wireMoonRiseset == null) {
+                ctx.send(Commands.ASTRO_GET_OBJECTS_RISESET, buildJsonObject {
+                    putJsonArray("names") { add("Moon") }
+                    put("exact", true)
+                })
+            }
+            return
+        }
         // The Moon's curve rides along as a second name in the same request. A cached target
         // still refetches until the Moon has been captured this connection.
         if ((pendingTargetRisesetName == name || ctx.state().wireTargetRiseset?.name == name) &&

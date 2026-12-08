@@ -83,6 +83,8 @@ object Commands {
     const val MOUNT_PARK = "mount_park"
     const val MOUNT_SET_TRACKING = "mount_set_tracking"
     const val MOUNT_GOTO_TARGET = "mount_goto_target"
+    /** `{isJ2000, ra: "HH:MM:SS", de: "±DD:MM:SS"}`, JNow (isJ2000 only flips the panel display); no reply, watch `new_mount_state`. */
+    const val MOUNT_GOTO_RADE = "mount_goto_rade"
     const val MOUNT_ABORT = "mount_abort"
     const val ALIGN_SOLVE = "align_solve"
     /** `Align::abort()`: ends a solve and the next capture/solve of a centre loop. Does not stop a slew. */

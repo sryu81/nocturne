@@ -192,7 +192,8 @@ private fun SearchTypeRow(state: AppState, ctrl: SessionController) {
 
 /**
  * Faintest-magnitude stepper (`maxMagnitude`). Dimmed for planets: the fork applies the limit
- * only to its DSO database query, not to KStars' planet list.
+ * only to its DSO database query, not to KStars' planet list. Dimmed for dark nebulae too, and it
+ * never applies to the bundled catalogues, which have no magnitudes.
  */
 @Composable
 private fun MagStepper(state: AppState, ctrl: SessionController) {

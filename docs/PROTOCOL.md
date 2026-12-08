@@ -93,7 +93,7 @@ trimmed). The app keeps only the new lines of it, and ignores it once the fork's
 | Sky | `astro_search_objects`, `astro_get_names`, `astro_get_objects_info`, `astro_get_object_info`, `astro_get_objects_riseset`, `astro_get_almanac`, `astro_get_location` |
 | Scheduler | `scheduler_get_jobs`, `scheduler_add_jobs`, `scheduler_remove_jobs`, `scheduler_start_job`, `scheduler_save_sequence_file`, `scheduler_get_all_settings`, `scheduler_set_all_settings` |
 | Capture | `capture_preview`, `capture_stop`, `capture_get_all_settings`, `capture_set_all_settings` |
-| Mount | `mount_goto_target`, `mount_abort`, `mount_park`, `mount_unpark`, `mount_set_tracking`, `mount_set_motion`, `mount_set_slew_rate`, `mount_get_all_settings`, `mount_set_all_settings` |
+| Mount | `mount_goto_target`, `mount_goto_rade` (bundled-catalogue targets; JNow despite `isJ2000`, which only flips the mount panel's display), `mount_abort`, `mount_park`, `mount_unpark`, `mount_set_tracking`, `mount_set_motion`, `mount_set_slew_rate`, `mount_get_all_settings`, `mount_set_all_settings` |
 | Align | `align_solve`, `align_set_astrometry_settings`, `align_set_target_pa`, `align_get_all_settings`, `align_set_all_settings` |
 | Focus | `focus_start`, `focus_stop`, `focus_in`, `focus_out`, `focus_get_all_settings`, `focus_set_all_settings` |
 | Guide | `guide_start`, `guide_stop`, `guide_loop`, `guide_clear`, `guide_capture`, `guide_get_all_settings`, `guide_set_all_settings` |

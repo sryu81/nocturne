@@ -81,6 +81,8 @@ class EkosRemoteController(
     private val allowOptionalInternet: () -> Boolean = { true },
     /** The phone's log of what Ekos and the app did (see [LogCollector]). Null = not kept. */
     logRepo: LogRepository? = null,
+    /** Catalogues packed in the app that KStars on the rig lacks ([BundledCatalog]). Null = none. */
+    bundledCatalog: BundledCatalog? = null,
 ) : AbstractLocalSessionController() {
 
     private val log = logRepo?.let { LogCollector(it, scope) }
@@ -103,7 +105,7 @@ class EkosRemoteController(
     private val rigStorage = RigStorageController(ctx)
 
     /** The Plan tab's search and framing data; the overrides below delegate to it. */
-    private val search = PlanSearchController(ctx, skyAtlas, allowOptionalInternet)
+    private val search = PlanSearchController(ctx, skyAtlas, allowOptionalInternet, bundledCatalog)
 
     /** Rig profiles, optical trains and the scope catalog; the overrides below delegate to it. */
     private val profiles = ProfilesController(ctx, log)
@@ -470,7 +472,7 @@ class EkosRemoteController(
             wireDusk = event.dusk, wireDawn = event.dawn,
             wireMoonIllum = event.moonIllum ?: s.wireMoonIllum,
         )
-        is EkosEvent.AstroLocation -> s.copy(wireSiteTz = event.tz)
+        is EkosEvent.AstroLocation -> search.withSite(s.copy(wireSiteTz = event.tz, wireSiteLat = event.latitude, wireSiteLon = event.longitude))
 
         is EkosEvent.SchedulerJobs -> applySchedulerJobs(s, event)
         // No state of its own; sendFollowUpCommands continues the pushRealJob chain once the
@@ -1094,9 +1096,29 @@ class EkosRemoteController(
         gotoJob?.cancel()
         gotoJob = scope.launch {
             abortSlewIfMoving(target.realLookupName)
-            client.sendCommand(Commands.MOUNT_GOTO_TARGET, buildJsonObject { put("target", target.realLookupName) })
+            sendGoto(target)
         }
         super.gotoTarget(targetId)
+    }
+
+    /**
+     * Slews to [target]: by name (`mount_goto_target`, KStars resolves it) for the rig's own
+     * objects, by RA/Dec (`mount_goto_rade`) for bundled-catalogue objects KStars does not know.
+     * `Mount::slew` takes the coordinates as of date (JNow) whatever `isJ2000` says (that flag only
+     * switches the mount panel's display), so the J2000 position is precessed here first; plate-solve
+     * centering takes up the small rest (nutation, aberration). `ra`/`de` go through `dms::fromString`.
+     */
+    private fun sendGoto(target: Target) {
+        val raDec = target.raDecDegrees
+        if (target.bundled && raDec != null) {
+            val (raNow, deNow) = LocalSky.precess(raDec.first, raDec.second, System.currentTimeMillis() / 1000)
+            val (ra, de) = sexagesimalRaDec(raNow, deNow)
+            client.sendCommand(Commands.MOUNT_GOTO_RADE, buildJsonObject {
+                put("isJ2000", false); put("ra", ra); put("de", de)
+            })
+        } else {
+            client.sendCommand(Commands.MOUNT_GOTO_TARGET, buildJsonObject { put("target", target.realLookupName) })
+        }
     }
 
     // The goto (or goto-and-center sequence) in flight — a new goto cancels it.
@@ -1152,7 +1174,7 @@ class EkosRemoteController(
         gotoJob?.cancel()
         gotoJob = scope.launch {
             abortSlewIfMoving(target.realLookupName)
-            client.sendCommand(Commands.MOUNT_GOTO_TARGET, buildJsonObject { put("target", target.realLookupName) })
+            sendGoto(target)
             awaitSlewFinished()
             client.sendCommand(Commands.ALIGN_SET_ALL_SETTINGS, buildJsonObject {
                 put("nothingR", false); put("slewR", true); put("syncR", false)

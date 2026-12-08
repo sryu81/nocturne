@@ -16,7 +16,10 @@ driver installed on the Pi (`get_drivers`) with search, "used before", grouping 
 new profiles start empty and need at least one device (camera alone runs darks/flats). Optical trains, module ↔ train assignment, scopes
 catalog, device list with INDI property panels.
 
-**Plan** — target search (KStars catalogs by type/magnitude, or by name over ~44k names),
+**Plan** — target search (KStars catalogs by type/magnitude, or by name over ~44k names; KStars on
+the rig ships NGC/IC only, so **Sh2, LBN, LDN, vdB and Barnard** (3,732 objects) are packed in the
+APK, `tools/build_nebula_catalog.py`, with rise/set computed on the phone and goto by RA/Dec —
+unverified on the rig),
 "My targets", altitude chart with the Moon, framing card with camera FOV and rotator angle over an
 **offline DSS2 sky atlas** (no internet needed; CDS online only as fallback, never on the rig's
 network), goto and goto & center, add to sequence.

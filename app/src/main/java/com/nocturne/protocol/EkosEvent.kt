@@ -197,10 +197,16 @@ sealed interface EkosEvent {
 
     /**
      * `astro_get_location` reply, curated to [tz]: signed hours from UTC (e.g. `-7` for PDT),
-     * needed to turn [AstroAlmanac]'s offsets into instants.
+     * needed to turn [AstroAlmanac]'s offsets into instants; and the site's [latitude]/[longitude],
+     * for the phone's own rise/set of bundled-catalogue objects.
      */
     @Serializable
-    data class AstroLocation(val tz: Double = 0.0) : EkosEvent
+    data class AstroLocation(
+        val tz: Double = 0.0,
+        val latitude: Double? = null,
+        /** Degrees, east positive (KStars' `GeoLocation::lng()`). */
+        val longitude: Double? = null,
+    ) : EkosEvent
 
     // ── Scheduler ────────────────────────────────────────────────────────
 

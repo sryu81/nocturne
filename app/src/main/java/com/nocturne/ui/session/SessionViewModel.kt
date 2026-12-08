@@ -55,6 +55,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private val frameRepo = FrameRepository(app.applicationContext)
     private val skyAtlas = com.nocturne.hips.SkyAtlas(app.applicationContext)
     private val targetRepo = TargetRepository(app.applicationContext)
+    /** Sh2, LBN, LDN, vdB and Barnard, packed in the APK (KStars on the rig ships NGC/IC only). ~150 KB, read once. */
+    private val bundledCatalog by lazy {
+        runCatching { app.assets.open(com.nocturne.session.BundledCatalog.ASSET).use(com.nocturne.session.BundledCatalog::load) }.getOrNull()
+    }
     /** The phone's log; shared by every connection so history outlives reconnects. */
     val logRepo = com.nocturne.data.LogRepository(app.applicationContext)
 
@@ -129,6 +133,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
             newClient, viewModelScope, repo, sequenceRepo, frameRepo, targetRepo, skyAtlas,
             allowOptionalInternet = { com.nocturne.transport.RigNetwork.allowOptionalInternet(getApplication(), host) },
             logRepo = logRepo,
+            bundledCatalog = bundledCatalog,
         )
         // The phone's last location fix, if it has permission and one; the controller does the rest once Ekos is online.
         ctrl.syncRigOnConnect(com.nocturne.ui.session.requestLastKnownLocation(getApplication()))

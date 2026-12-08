@@ -25,7 +25,7 @@ import org.junit.Test
  */
 class PlanSearchControllerTest {
 
-    private class Fixture(initial: AppState = AppState()) {
+    private class Fixture(initial: AppState = AppState(), bundled: BundledCatalog? = null) {
         val state = MutableStateFlow(initial)
         val sent = mutableListOf<Pair<String, JsonElement>>()
         val ctx = ControllerContext(
@@ -35,7 +35,7 @@ class PlanSearchControllerTest {
             state = { state.value },
             update = { f -> state.update(f) },
         )
-        val search = PlanSearchController(ctx, skyAtlas = null, allowOptionalInternet = { false })
+        val search = PlanSearchController(ctx, skyAtlas = null, allowOptionalInternet = { false }, bundled = bundled)
 
         /** What the controller does for a reply: fold it into the state, then run its follow-ups. */
         fun reply(event: EkosEvent) {
@@ -205,5 +205,82 @@ class PlanSearchControllerTest {
     fun otherEventsAreNotClaimed() {
         val f = Fixture()
         assertNull(f.search.reduce(f.state.value, EkosEvent.NewConnectionState(connected = true, online = true)))
+    }
+
+    // ── Bundled catalogues ───────────────────────────────────────────────
+
+    private val nebulae = BundledCatalog.parse(
+        """
+        Sh2-155	Sh 2-155	5	344.1826	62.6176	60.0	
+        Sh2-129	Sh 2-129	5	317.9374	59.9612	140.0	
+        B 33	Barnard 33	15	85.2206	-2.4658	4.0	
+        """.trimIndent(),
+    )
+
+    /** A site with location, timezone and tonight's dusk/dawn, so bundled rows get their altitude data. */
+    private val site = AppState(
+        wireSiteTz = -8.0, wireSiteLat = 37.0, wireSiteLon = -122.0,
+        wireDusk = -0.27, wireDawn = 0.27,
+    )
+
+    @Test
+    fun aBundledNameShowsWithoutWaitingForTheRig() {
+        val f = Fixture(site.copy(searchType = null, query = "sh2 155"), nebulae)
+        f.search.runSearch()
+        val row = f.state.value.wireSearchResults!!.single()
+        assertEquals("Sh2-155", row.id)
+        assertTrue(row.bundled)
+        assertTrue("max ${row.max}", row.max!! > 60)   // Cave Nebula from 37° N: about 64° at transit
+        assertEquals(1, f.state.value.wireSearchMatchCount)
+    }
+
+    @Test
+    fun bundledRowsFollowTheRigsRowsWhenBothMatch() {
+        val f = Fixture(AppState(searchType = null, query = "sh2"), nebulae)
+        f.reply(EkosEvent.AstroNames(listOf("Sh2 decoy")))
+        f.reply(EkosEvent.AstroObjectsInfo(listOf(galaxy("Sh2 decoy"))))
+        assertEquals(listOf("Sh2 decoy", "Sh2-155", "Sh2-129"), f.state.value.wireSearchResults!!.map { it.id })
+        assertEquals(3, f.state.value.wireSearchMatchCount)
+        // Without the site there is no altitude data, but the rows are still there.
+        assertNull(f.state.value.wireSearchResults!![1].max)
+    }
+
+    @Test
+    fun theDarkNebulaTypeListsBundledObjectsOnly() {
+        val f = Fixture(site.copy(searchType = 15, chips = emptyList()), nebulae)
+        f.search.runSearch()
+        assertEquals(listOf("B 33"), f.state.value.wireSearchResults!!.map { it.id })
+        f.reply(EkosEvent.AstroSearchResult(emptyList()))   // the rig has no objects of this type
+        assertEquals(listOf("B 33"), f.state.value.wireSearchResults!!.map { it.id })
+        assertEquals(1, f.state.value.wireSearchMatchCount)
+    }
+
+    @Test
+    fun theFitsFovChipDropsSmallBundledObjects() {
+        val tiny = BundledCatalog.parse("LDN 1\t\t15\t10.0\t10.0\t0.5\t\nB 33\tBarnard 33\t15\t85.2206\t-2.4658\t4.0\t")
+        val f = Fixture(AppState(searchType = 15, chips = listOf(2)), tiny)
+        f.search.runSearch()
+        assertEquals(listOf("B 33"), f.state.value.wireSearchResults!!.map { it.id })
+    }
+
+    @Test
+    fun aFramedBundledTargetGetsItsCurveHereAndAsksTheRigForTheMoonOnly() {
+        val target = nebulae.find("Sh2-155")!!.toTarget(null)
+        val f = Fixture(site.copy(targetId = target.id, targetSnapshot = target), nebulae)
+        f.search.ensureTargetRiseset(target.id)
+        val rs = f.state.value.wireTargetRiseset!!
+        assertEquals("Sh2-155", rs.name)
+        assertEquals(LocalSky.CURVE_SAMPLES, rs.altitudes.size)
+        val ask = f.commands("astro_get_objects_riseset").single()
+        assertEquals(listOf("Moon"), ask["names"]!!.jsonArray.map { it.jsonPrimitive.content })
+    }
+
+    @Test
+    fun theSiteArrivingFillsInBundledAltitudes() {
+        val f = Fixture(AppState(searchType = null, query = "sh2 155"), nebulae)
+        f.search.runSearch()
+        assertNull(f.state.value.wireSearchResults!!.single().max)
+        f.state.update { f.search.withSite(it.copy(wireSiteTz = -8.0, wireSiteLat = 37.0, wireSiteLon = -122.0)) }
+        assertTrue(f.state.value.wireSearchResults!!.single().max!! > 60)
     }
 }
