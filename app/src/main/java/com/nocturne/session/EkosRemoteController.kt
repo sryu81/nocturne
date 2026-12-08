@@ -259,7 +259,11 @@ class EkosRemoteController(
                 val saved = repo.current()
                 if (saved.jobs.isNotEmpty() || saved.lastActiveJobId != null) {
                     _state.update {
-                        it.copy(jobs = saved.jobs, jobSeq = saved.jobSeq, lastActiveJobId = saved.lastActiveJobId)
+                        // A job's own copy of an old free-text custom target converts like the catalogue's.
+                        it.copy(
+                            jobs = saved.jobs.map { j -> j.copy(target = j.target?.withReadableCoords()) },
+                            jobSeq = saved.jobSeq, lastActiveJobId = saved.lastActiveJobId,
+                        )
                     }
                 }
             }
@@ -278,7 +282,12 @@ class EkosRemoteController(
             scope.launch {
                 val saved = repo.current()
                 _state.update {
-                    it.copy(userCatalogName = saved.name, userTargets = saved.targets, userTargetSeq = saved.targetSeq)
+                    // Old free-text coords that read as RA/Dec become RA/Dec (see withReadableCoords).
+                    it.copy(userCatalogName = saved.name, userTargets = saved.targets.map(Target::withReadableCoords), userTargetSeq = saved.targetSeq)
+                }
+                // drop(1) skips re-saving the loaded catalogue, unless the conversion changed it.
+                if (_state.value.userTargets != saved.targets) {
+                    repo.save(UserCatalogSnapshot(_state.value.userCatalogName, _state.value.userTargets, _state.value.userTargetSeq))
                 }
                 _state.map { UserCatalogSnapshot(it.userCatalogName, it.userTargets, it.userTargetSeq) }
                     .distinctUntilChanged()

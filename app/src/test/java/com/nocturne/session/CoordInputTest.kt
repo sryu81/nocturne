@@ -68,4 +68,29 @@ class CoordInputTest {
     fun anOldFreeTextTargetStillGoesByName() {
         assertTrue(!Target(id = "custom_2", common = "M 42", coords = "orion somewhere", custom = true).placedByPhone)
     }
+
+    @Test
+    fun oldFreeTextTargetsConvertWhenTheTextReadsAsRaDec() {
+        val cases = mapOf(
+            "05 35 17.3 -05 23 28" to "05h35m17s -05°23′28″",
+            "5h35m17s -5°23'28\"" to "05h35m17s -05°23′28″",
+            "83.822083 -5.391111" to "05h35m17s -05°23′28″",
+            "22 56 48 +62 37 00" to "22h56m48s +62°37′00″",
+        )
+        for ((old, new) in cases) {
+            val t = Target(id = "custom_1", common = "x", coords = old, custom = true).withReadableCoords()
+            assertEquals(old, new, t.coords)
+            assertTrue(old, t.placedByPhone)
+        }
+    }
+
+    @Test
+    fun unreadableOrAlreadyConvertedTargetsAreLeftAlone() {
+        val name = Target(id = "custom_1", common = "M 42", coords = "orion somewhere", custom = true)
+        assertEquals(name, name.withReadableCoords())
+        val good = Target(id = "custom_2", common = "x", coords = "05h35m17s -05°23′28″", custom = true)
+        assertEquals(good, good.withReadableCoords())
+        val catalog = Target(id = "M 42", common = "M 42", coords = "05 35 17 -05 23 28")
+        assertEquals(catalog, catalog.withReadableCoords())   // only custom targets are rewritten
+    }
 }

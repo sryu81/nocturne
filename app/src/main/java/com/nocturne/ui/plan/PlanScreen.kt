@@ -582,7 +582,12 @@ private fun UserTargetRow(
         ) {
             Column(Modifier.weight(1f)) {
                 TextC(tg.common, style = t.Body13, color = c.text)
-                TextC(tg.coords, style = t.MonoMicro, color = c.textFaint)
+                if (tg.raDecDegrees != null) {
+                    TextC(tg.coords, style = t.MonoMicro, color = c.textFaint)
+                } else {
+                    // Saved before the RA/Dec form, and the text didn't read as coordinates.
+                    TextC("No RA/Dec — tap ▾ to add (goto by name until then)", style = t.MonoMicro, color = c.warn)
+                }
             }
             IconBtn(icon = Phosphor.X, onClick = onRemove, size = 28, tint = c.danger)
             Spacer(Modifier.width(6.dp))

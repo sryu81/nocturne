@@ -104,3 +104,15 @@ object CoordInput {
         return "%02d %02d %02d".format(r[0], r[1], r[2]) to "%s%02d %02d %02d".format(if (neg) "-" else "+", a[0], a[1], a[2])
     }
 }
+
+/**
+ * A custom target saved before the RA/Dec form held one free-text coords field. If that text reads
+ * as an RA/Dec pair ([CoordInput.splitCombined]: "05 35 17 -05 23 28", "5h35m17s -5°23′28″",
+ * "83.82 -5.39"), it is rewritten in the stored shape, so the target goes by RA/Dec
+ * ([placedByPhone]). Anything else (a name, empty text) is left as it was; the row asks for RA/Dec.
+ */
+fun Target.withReadableCoords(): Target {
+    if (!custom || raDecDegrees != null) return this
+    val (ra, dec) = CoordInput.splitCombined(coords) ?: return this
+    return copy(coords = CoordInput.format(CoordInput.parseRa(ra)!!, CoordInput.parseDec(dec)!!))
+}
