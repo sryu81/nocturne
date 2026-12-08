@@ -384,7 +384,7 @@ private fun fractionOfWindow(instant: Instant, window: Pair<Instant, Instant>): 
 private fun TargetCard(state: AppState, ctrl: SessionController, tgt: Target) {
     val c = NocturneTheme.colors
     val t = NocturneTheme.type
-    LaunchedEffect(tgt.id) { ctrl.ensureTargetRiseset(tgt.id) }
+    LaunchedEffect(tgt.id, tgt.coords) { ctrl.ensureTargetRiseset(tgt.id) }
     var tick by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -715,7 +715,10 @@ private fun EditableField(label: String, value: String, placeholder: String = ""
 private fun FramingCard(state: AppState, ctrl: SessionController, tgt: Target) {
     val c = NocturneTheme.colors
     val t = NocturneTheme.type
-    LaunchedEffect(tgt.id) { ctrl.ensureReferenceImage(tgt.id) }
+    // Keyed on the coords too: moving a custom target's centre (wide view) needs a new cutout.
+    LaunchedEffect(tgt.id, tgt.coords) { ctrl.ensureReferenceImage(tgt.id) }
+    var wideView by remember { mutableStateOf(false) }
+    if (wideView) FramingWideView(state, ctrl, tgt, onClose = { wideView = false })
     // Solid box: where the camera is now, per the last solve. The align solution's PA comes with
     // every successful solve; the rotator push only arrives when rotator_control is on (off by
     // default). 0° until either arrives.
@@ -797,6 +800,10 @@ private fun FramingCard(state: AppState, ctrl: SessionController, tgt: Target) {
                 }
             }
             if (state.referenceImageJpeg != null) {
+                IconBtn(
+                    icon = Phosphor.ArrowsOut, onClick = { wideView = true }, size = 34,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                )
                 TextC(
                     if (state.referenceImageOffline) "DSS2 · offline atlas" else "DSS2 · CDS online",
                     style = t.MonoMicro, color = c.textFaint,
@@ -819,7 +826,7 @@ private fun FramingCard(state: AppState, ctrl: SessionController, tgt: Target) {
 
 /** Target position angle slider (align_set_target_pa), 0–360°. */
 @Composable
-private fun TargetAngleRow(angle: Double, onAngleChange: (Double) -> Unit) {
+internal fun TargetAngleRow(angle: Double, onAngleChange: (Double) -> Unit) {
     val c = NocturneTheme.colors
     val t = NocturneTheme.type
     val frac = (angle / 360.0).toFloat().coerceIn(0f, 1f)

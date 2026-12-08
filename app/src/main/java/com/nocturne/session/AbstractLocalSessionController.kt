@@ -200,6 +200,8 @@ abstract class AbstractLocalSessionController : SessionController {
             // The framed copy too, so goto and the target card use the new coordinates.
             targetSnapshot = s.targetSnapshot?.let { if (it.id == id) it.copy(common = name, coords = coords) else it },
             editingUserTargetId = null,
+            // New coords need a new reference cutout (ensureReferenceImage skips a cached id).
+            referenceImageForTargetId = s.referenceImageForTargetId.takeIf { it != id },
         )
     }
 

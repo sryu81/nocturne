@@ -110,4 +110,21 @@ class HealpixTest {
         val (_, decTop) = Healpix.tanToSky(56.75, 24.1, 2.0, 101, 50, 0)
         assertTrue("north is up", decTop > 24.1)
     }
+
+    @Test
+    fun imageFractionsMapNorthUpEastLeft() {
+        val (ra0, de0) = 83.82 to -5.39
+        val (rc, dc) = Healpix.imageFractionToSky(ra0, de0, 2.0, 0.5, 0.5)
+        assertEquals(ra0, rc, 1e-9); assertEquals(de0, dc, 1e-9)
+        // A quarter of a 2° image to the left: 0.5° east, so RA grows by 0.5°/cos(dec).
+        val (rl, dl) = Healpix.imageFractionToSky(ra0, de0, 2.0, 0.25, 0.5)
+        assertEquals(ra0 + 0.5 / Math.cos(Math.toRadians(de0)), rl, 1e-3)
+        assertEquals(de0, dl, 1e-3)
+        // Up is north.
+        val (_, du) = Healpix.imageFractionToSky(ra0, de0, 2.0, 0.5, 0.25)
+        assertEquals(de0 + 0.5, du, 1e-3)
+        // Near RA 0 the result stays in 0..360.
+        val (rw, _) = Healpix.imageFractionToSky(0.1, 10.0, 2.0, 0.75, 0.5)
+        assertTrue(rw in 359.0..360.0)
+    }
 }

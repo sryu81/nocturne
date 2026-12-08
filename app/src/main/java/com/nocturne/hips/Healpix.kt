@@ -93,8 +93,20 @@ object Healpix {
      */
     fun tanToSky(ra0Deg: Double, dec0Deg: Double, fovDeg: Double, sizePx: Int, col: Int, row: Int): Pair<Double, Double> {
         val scale = Math.toRadians(fovDeg) / sizePx
-        val xi = -(col - (sizePx - 1) / 2.0) * scale
-        val eta = -(row - (sizePx - 1) / 2.0) * scale
+        return tanPlaneToSky(ra0Deg, dec0Deg, -(col - (sizePx - 1) / 2.0) * scale, -(row - (sizePx - 1) / 2.0) * scale)
+    }
+
+    /**
+     * The sky position at fraction ([fx], [fy]) across and down the same north-up, east-left image
+     * (0.5, 0.5 = its centre), for a point placed by hand on it (the Plan wide framing view).
+     */
+    fun imageFractionToSky(ra0Deg: Double, dec0Deg: Double, fovDeg: Double, fx: Double, fy: Double): Pair<Double, Double> {
+        val fov = Math.toRadians(fovDeg)
+        return tanPlaneToSky(ra0Deg, dec0Deg, -(fx - 0.5) * fov, -(fy - 0.5) * fov)
+    }
+
+    /** Inverse gnomonic: standard coordinates ([xi] east, [eta] north, radians) around the centre to RA/Dec degrees. */
+    private fun tanPlaneToSky(ra0Deg: Double, dec0Deg: Double, xi: Double, eta: Double): Pair<Double, Double> {
         val ra0 = Math.toRadians(ra0Deg)
         val dec0 = Math.toRadians(dec0Deg)
         val rho = hypot(xi, eta)
@@ -102,6 +114,6 @@ object Healpix {
         val c = atan(rho)
         val dec = asin(cos(c) * sin(dec0) + eta * sin(c) * cos(dec0) / rho)
         val ra = ra0 + atan2(xi * sin(c), rho * cos(dec0) * cos(c) - eta * sin(dec0) * sin(c))
-        return Math.toDegrees(ra) to Math.toDegrees(dec)
+        return (Math.toDegrees(ra) % 360.0 + 360.0) % 360.0 to Math.toDegrees(dec)
     }
 }
