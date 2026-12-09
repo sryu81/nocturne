@@ -1340,6 +1340,24 @@ val AppState.realNowFraction: Double? get() {
 }
 
 /**
+ * Where the job sits on the night arc, as fractions of dusk→dawn: [start] = now minus what is
+ * already integrated, [now], [end] = now plus the planned time still to go, clipped to the
+ * night. Exposure time only (no download, focus or dither overhead), so [end] is the earliest
+ * the job can finish. Before 2026-12-08 the planned band started at dusk, whatever the time.
+ */
+data class NightArcSpan(val start: Double, val now: Double, val end: Double)
+
+fun nightArcSpan(nowFraction: Double, spanSec: Long, doneSec: Int, plannedSec: Int): NightArcSpan {
+    val span = spanSec.coerceAtLeast(1).toDouble()
+    val remainingSec = (plannedSec - doneSec).coerceAtLeast(0)
+    return NightArcSpan(
+        start = (nowFraction - doneSec / span).coerceIn(0.0, nowFraction),
+        now = nowFraction,
+        end = (nowFraction + remainingSec / span).coerceIn(nowFraction, 1.0),
+    )
+}
+
+/**
  * "T-H:MM" countdown to the next dusk, shown when [realNowFraction] is null. A dusk already in the
  * past is pushed a day ahead, which is close enough without a second almanac fetch.
  */

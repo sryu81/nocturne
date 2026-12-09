@@ -44,6 +44,8 @@ import com.nocturne.session.realNightWindow
 import com.nocturne.session.realNowFraction
 import com.nocturne.session.currentBlockIndex
 import com.nocturne.session.totalDone
+import com.nocturne.session.nightArcSpan
+import com.nocturne.session.totalDoneSec
 import com.nocturne.session.totalPlannedSec
 import com.nocturne.session.totalSubs
 import com.nocturne.ui.components.Card
@@ -143,17 +145,20 @@ internal fun NightArcCard(state: AppState) {
                     .fillMaxWidth()
                     .height(176.dp),
             ) {
-                val shotFraction = nowFrac
-                val plannedFraction = if (realProgress && window != null) {
-                    val spanSec = (window.second.epochSecond - window.first.epochSecond).coerceAtLeast(1)
-                    (job!!.totalPlannedSec.toDouble() / spanSec).coerceIn(0.0, 1.0)
+                val span = if (realProgress && window != null) {
+                    nightArcSpan(
+                        nowFraction = nowFrac,
+                        spanSec = window.second.epochSecond - window.first.epochSecond,
+                        doneSec = job!!.totalDoneSec,
+                        plannedSec = job.totalPlannedSec,
+                    )
                 } else {
                     null
                 }
                 NightArc(
-                    shotFraction = shotFraction,
-                    plannedFraction = plannedFraction,
-                    nowFraction = shotFraction,
+                    shot = span?.let { it.start to it.now },
+                    planned = span?.let { it.start to it.end },
+                    nowFraction = nowFrac,
                     modifier = Modifier.fillMaxSize(),
                 )
                 Column(

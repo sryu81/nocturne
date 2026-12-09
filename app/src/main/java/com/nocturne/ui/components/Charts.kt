@@ -51,11 +51,15 @@ fun TraceLine(
     }
 }
 
-/** The Session-tab night arc (viewBox 348×196, uniform 'meet' scale). */
+/**
+ * The Home night arc (viewBox 348×196, uniform 'meet' scale), dusk on the left, dawn on the
+ * right. [planned] and [shot] are (from, to) fractions of the night: the job's projected span
+ * and the part of it already integrated (see `nightArcSpan`). Null parts are not drawn.
+ */
 @Composable
 fun NightArc(
-    shotFraction: Double?,
-    plannedFraction: Double?,
+    shot: Pair<Double, Double>?,
+    planned: Pair<Double, Double>?,
     nowFraction: Double?,
     modifier: Modifier,
 ) {
@@ -79,35 +83,17 @@ fun NightArc(
 
         val arcTopLeft = Offset(vx(34f), vy(38f))
         val arcSize = androidx.compose.ui.geometry.Size(vw(280f), vw(280f))
-        val arcLen = PI.toFloat() * 140f * scale
         val strokeWidth = vw(15f)
-
-        // Base track + planned (faint) band.
-        drawArc(
-            color = baseTrack,
-            startAngle = 180f, sweepAngle = 180f, useCenter = false,
+        fun band(color: Color, from: Double, to: Double) = drawArc(
+            color = color,
+            startAngle = 180f + 180f * from.toFloat(), sweepAngle = 180f * (to - from).toFloat(), useCenter = false,
             topLeft = arcTopLeft, size = arcSize,
             style = Stroke(width = strokeWidth, cap = androidx.compose.ui.graphics.StrokeCap.Round),
         )
-        // Parts with unknown values (null) are not drawn.
-        if (plannedFraction != null) drawArc(
-            color = plannedColor,
-            startAngle = 180f, sweepAngle = 180f, useCenter = false,
-            topLeft = arcTopLeft, size = arcSize,
-            style = Stroke(
-                width = strokeWidth, cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf((plannedFraction * arcLen).toFloat(), arcLen)),
-            ),
-        )
-        if (shotFraction != null) drawArc(
-            color = shotColor,
-            startAngle = 180f, sweepAngle = 180f, useCenter = false,
-            topLeft = arcTopLeft, size = arcSize,
-            style = Stroke(
-                width = strokeWidth, cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf((shotFraction * arcLen).toFloat(), arcLen)),
-            ),
-        )
+
+        band(baseTrack, 0.0, 1.0)
+        planned?.let { (from, to) -> if (to > from) band(plannedColor, from, to) }
+        shot?.let { (from, to) -> if (to > from) band(shotColor, from, to) }
         // Now dot + ring. No flip tick: flip time would need RA and local sidereal time.
         if (nowFraction != null) {
             val now = pt(nowFraction, 140f)
