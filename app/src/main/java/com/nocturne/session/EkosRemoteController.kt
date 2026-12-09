@@ -2095,7 +2095,9 @@ class EkosRemoteController(
         val job = s.jobs.firstOrNull { it.id == jobId } ?: return
         val target = s.targetOf(job)
         val targetName = s.targetNameFor(job)
-        val layoutTarget = target?.common ?: target?.id ?: job.targetId
+        // The catalogue id ("Sh2-230"), or what the user typed for a custom target. Not `common`:
+        // a bundled object without a cross-id has a blank one, which became "Unnamed".
+        val layoutTarget = target?.realLookupName ?: job.targetId
         val night = CaptureLayout.nightDate(
             Instant.now(), s.realNightWindow, s.siteZoneOffset ?: ZoneId.systemDefault(),
         )

@@ -60,6 +60,15 @@ class BundledCatalogTest {
         assertEquals("Sh2-155", sample.find("Sh2-155")!!.toTarget(null).displayName)
     }
 
+    /** 2026-12-08: a pushed Sh2-230 job saved into `Nocturne/Unnamed` (blank cross-id was the folder). */
+    @Test
+    fun captureFolderIsTheCatalogueIdEvenWithoutCrossId() {
+        val t = sample.find("Sh2-155")!!.toTarget(null)
+        assertEquals("", t.common)
+        assertEquals("Sh2-155", CaptureLayout.targetFolder(t.realLookupName))
+        assertEquals("LBN_331", CaptureLayout.targetFolder(sample.find("LBN 331")!!.toTarget(null).realLookupName))
+    }
+
     @Test
     fun gotoStringsAreSexagesimal() {
         assertEquals("22:56:43.8" to "+62:37:03", sexagesimalRaDec(344.1826, 62.6176))
