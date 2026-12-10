@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,6 +7,13 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.kapt)
 }
+
+val keystoreProps = Properties().also { props ->
+    rootProject.file("keystore.properties").takeIf { it.isFile }?.inputStream()?.use { props.load(it) }
+}
+fun signingValue(key: String, env: String): String? =
+    keystoreProps.getProperty(key) ?: System.getenv(env)
+val uploadStoreFile: String? = signingValue("storeFile", "NOCTURNE_STORE_FILE")
 
 android {
     namespace = "com.nocturne"
@@ -18,9 +27,24 @@ android {
         versionName = "0.1.0"
     }
 
+    // Upload key for Play. Read from keystore.properties (git-ignored) or NOCTURNE_* env vars;
+    // absent => release builds unsigned (CI/size checks still work). See docs/PUBLISHING.md.
+    signingConfigs {
+        if (uploadStoreFile != null) {
+            create("release") {
+                storeFile = file(uploadStoreFile)
+                storePassword = signingValue("storePassword", "NOCTURNE_STORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "NOCTURNE_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "NOCTURNE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

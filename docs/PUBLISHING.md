@@ -47,10 +47,10 @@ These can block or reshape the whole plan. Decide them before spending time on t
       -keyalg RSA -keysize 2048 -validity 10000 -alias upload`). Keep it **outside git**, back it up
       in two places, and enrol in **Play App Signing** (Google holds the app signing key; losing the
       upload key is recoverable, losing a self-managed key is not).
-- [ ] Add a `signingConfigs.release` in `app/build.gradle.kts` reading path and passwords from
+- [x] (done 2026-12-09) Add a `signingConfigs.release` in `app/build.gradle.kts` reading path and passwords from
       `~/.gradle/gradle.properties` or env vars. Never commit them. Add `*.jks` / `keystore.properties`
       to `.gitignore`.
-- [ ] Turn on `isMinifyEnabled = true` and `isShrinkResources = true` for release. Add keep rules in
+- [x] (done 2026-12-09; launches on emulator, rig-connected paths such as serialization still untested) Turn on `isMinifyEnabled = true` and `isShrinkResources = true` for release. Add keep rules in
       `proguard-rules.pro` for Room, kotlinx.serialization (the serializers of the websocket message
       classes) and OkHttp. Run the whole app on the release build: every screen, a rig connection, a
       sequence run, Frames, rig storage.
@@ -71,6 +71,16 @@ These can block or reshape the whole plan. Decide them before spending time on t
 - [ ] Test the **signed release AAB** via `bundletool build-apks --local-testing` or an internal test
       track on the A24 and the emulator.
 - [ ] Version scheme: `versionName` semver, `versionCode` +1 on every upload (it must strictly increase).
+
+### Build status (2026-12-09)
+
+- `./gradlew :app:bundleRelease` works: AAB 5.5 MB, unsigned APK 2.5 MB (debug was 13.7 MB).
+  **The sky atlas is not in these numbers**: `~/astro-data/hips/DSSColor` is absent on this machine, so
+  the 211 MB atlas size problem is still unmeasured. Mirror it, rebuild, and re-check.
+- Signing: put `storeFile`, `storePassword`, `keyAlias`, `keyPassword` in `keystore.properties` at the repo root
+  (git-ignored) or set `NOCTURNE_STORE_FILE`, `NOCTURNE_STORE_PASSWORD`, `NOCTURNE_KEY_ALIAS`,
+  `NOCTURNE_KEY_PASSWORD`. Without them the release build is unsigned. The keystore itself isn't created yet.
+- Smoke-test an unsigned release APK: sign it with the debug keystore using `apksigner`, then install.
 
 ## Phase 3 — Policy and declarations
 

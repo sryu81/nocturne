@@ -17,3 +17,8 @@ captures/
 # Kotlin
 .kotlin/
 __pycache__/
+
+# Release signing — never commit
+*.jks
+*.keystore
+keystore.properties
